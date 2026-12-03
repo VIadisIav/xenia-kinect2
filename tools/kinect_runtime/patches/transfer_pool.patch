@@ -1,0 +1,50 @@
+--- a/src/transfer_pool.cpp
++++ b/src/transfer_pool.cpp
+@@ -271,16 +271,43 @@
+ 
+ void IsoTransferPool::processTransfer(libusb_transfer* transfer)
+ {
++  // A failed transfer carries no usable data. With WinUSB, libusb also leaves
++  // its packet descriptors in Windows' layout (offset, length, status) when a
++  // transfer fails: read as libusb descriptors, the offsets become packet
++  // lengths and the walk below runs far past the end of the buffer.
++  if(transfer->status != LIBUSB_TRANSFER_COMPLETED)
++  {
++    static size_t failed_transfers = 0;
++    if(failed_transfers++ % 100 == 0)
++      LOG_WARNING << "isochronous transfer failed (status " << transfer->status << "), "
++                  << failed_transfers << " so far; its packets were dropped";
++    return;
++  }
++
+   unsigned char *ptr = transfer->buffer;
++  unsigned char *end = transfer->buffer + transfer->length;
+ 
+   for(size_t i = 0; i < num_packets_; ++i)
+   {
+-    if(transfer->iso_packet_desc[i].status != LIBUSB_TRANSFER_COMPLETED) continue;
++    const libusb_iso_packet_descriptor &desc = transfer->iso_packet_desc[i];
+ 
+-    if(callback_)
+-      callback_->onDataReceived(ptr, transfer->iso_packet_desc[i].actual_length);
++    // Every packet must lie inside the transfer buffer.
++    if(desc.length > size_t(end - ptr) || desc.actual_length > desc.length)
++    {
++      LOG_WARNING << "isochronous packet " << i << " out of range (length " << desc.length
++                  << ", received " << desc.actual_length << "); rest of the transfer dropped";
++      return;
++    }
+ 
+-    ptr += transfer->iso_packet_desc[i].length;
++    // Packets follow each other at their full length whether or not they
++    // arrived, so a failed packet still moves the position on.
++    unsigned char *packet = ptr;
++    ptr += desc.length;
++
++    if(desc.status != LIBUSB_TRANSFER_COMPLETED) continue;
++
++    if(callback_)
++      callback_->onDataReceived(packet, desc.actual_length);
+   }
+ }
+ 

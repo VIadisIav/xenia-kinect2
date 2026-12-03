@@ -19,6 +19,8 @@ libfreenect2, commit fd64c5d9b214df6f6a55b4419357e51083f15d93
     depth_packet_stream_parser.patch   bounds check for corrupt depth packets
     libfreenect2.patch                 stop the sensor when WinUSB refuses an
                                        interface change
+    transfer_pool.patch                drop failed depth transfers instead of
+                                       reading past their buffer
 
 libusb 1.0.30
   https://github.com/libusb/libusb/releases/tag/v1.0.30
