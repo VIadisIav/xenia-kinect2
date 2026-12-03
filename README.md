@@ -116,7 +116,9 @@ Next time, just double-click `xenia_canary.exe` and play.
 used and what happened. Please also attach the log files: in the Kinect window
 click **Show log files**, then drag `xenia.log` (and `xenia.previous.log` if the
 problem happened the time before) into the form. They tell us exactly what went
-wrong, so we don't have to ask you lots of questions.
+wrong, so we don't have to ask you lots of questions. If Xenia crashed with an
+"Unhandled Exception" message, the same folder also has `xenia-crash.dmp`: right-click
+it, choose **Compress to ZIP file**, and drag the zip in too.
 
 Reports that a game works, or ideas, are welcome too. Problems with games that
 don't use Kinect belong to the official
@@ -258,7 +260,9 @@ problem code and the USB hub and controller it is plugged into, the microphones
 and the Kinect settings; then how each sensor opened (in detail), the frame rate
 every minute, and any drop-out. `kinect\Setup-Kinect.log` records each driver
 setup. `xenia-skeleton.csv` records the body the game tracks, for problems with
-poses and gestures. Settings are explained in
+poses and gestures. When Xenia crashes it writes `xenia-crash.dmp` (a minidump:
+thread stacks, the memory they point to and the loaded modules, a few megabytes)
+before showing the "Unhandled Exception" message; each crash replaces the last. Settings are explained in
 [README.txt](tools/kinect_release/README.txt) (Advanced settings) and
 [docs/kinect.md](docs/kinect.md).
 

@@ -197,6 +197,10 @@ opens the folder that has them:
   xenia.log               the last time Xenia ran
   xenia.previous.log      the time before that
   kinect\Setup-Kinect.log  the driver setup, if that did not work
+  xenia-crash.dmp         if Xenia crashed with an "Unhandled Exception"
+                          message (GitHub does not take .dmp files: put it
+                          in a zip file first, by right-clicking it and
+                          choosing "Compress to ZIP file")
 
 The logs list your Kinect, its driver and USB port, and what Xenia did, so
 the problem can usually be found without more questions.

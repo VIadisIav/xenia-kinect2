@@ -53,4 +53,6 @@ body:
       description: >-
         In HID > Kinect... press "Show log files", then drag xenia.log into this box.
         Also add xenia.previous.log if the problem happened the time before, and
-        kinect\Setup-Kinect.log if the driver setup did not work.
+        kinect\Setup-Kinect.log if the driver setup did not work. If Xenia crashed
+        with an "Unhandled Exception" message, right-click xenia-crash.dmp in the same
+        folder, choose "Compress to ZIP file", and drag the zip in too.

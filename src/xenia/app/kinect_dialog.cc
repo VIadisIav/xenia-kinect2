@@ -776,7 +776,8 @@ void KinectDialog::OnDraw(ImGuiIO& io) {
   if (ImGui::IsItemHovered()) {
     ImGui::SetTooltip(
         "Opens the folder with xenia.log. Attach it (and\n"
-        "xenia.previous.log, kinect\\Setup-Kinect.log if there)\n"
+        "xenia.previous.log, kinect\\Setup-Kinect.log if there,\n"
+        "and xenia-crash.dmp zipped if Xenia crashed)\n"
         "to a problem report.");
   }
 #endif
