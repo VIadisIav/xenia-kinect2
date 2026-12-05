@@ -58,6 +58,9 @@
 #include "xenia/base/cvar.h"
 #include "xenia/base/logging.h"
 #include "xenia/base/platform.h"
+#if XE_PLATFORM_WIN32
+#include "xenia/base/platform_win.h"
+#endif
 #include "xenia/base/threading.h"
 #include "xenia/cpu/processor.h"
 #include "xenia/kernel/kernel_state.h"
@@ -429,55 +432,187 @@ void NuiCamera::DeliverPending(uint32_t stream,
                XThread::GetCurrentThread()->thread_state());
 }
 
+// Keys of the test figure. Only read while Xenia's window has the focus.
+static bool FigureKey(int vk) {
+#if XE_PLATFORM_WIN32
+  DWORD pid = 0;
+  GetWindowThreadProcessId(GetForegroundWindow(), &pid);
+  return pid == GetCurrentProcessId() && (GetAsyncKeyState(vk) & 0x8000) != 0;
+#else
+  (void)vk;
+  return false;
+#endif
+}
+
 void NuiCamera::SynthesizeFrames() {
-  // A person in a T-pose 2.2 m away in front of a wall 3.5 m away and a
-  // floor, swaying a little so the tracker sees motion.
+  // A person in front of a wall and a floor, posed from the keyboard:
+  // G/J step left/right, Y/H step back/forward, R/T raise right/left hand,
+  // B swipe with the right hand, N punch, Space jump, C crouch, V reset.
+  // The room starts empty: M makes the figure walk in (or leave).
+  static bool inside = false, m_was_down = false;
+  static float away = 1.0f;  // 0 in place, 1 gone
+  static uint32_t seed = 12345;
+  const bool m_down = FigureKey('M');
+  if (m_down && !m_was_down) {
+    inside = !inside;
+    XELOGI("PsCam: test figure {}", inside ? "walks in" : "leaves");
+  }
+  m_was_down = m_down;
+  away = std::clamp(away + (inside ? -0.01f : 0.01f), 0.0f, 1.0f);
+  static float pos_x = 0.0f, pos_z = 2.7f;
+  static float up_r = 0.0f, up_l = 0.0f, swipe = 0.0f, punch = 0.0f;
+  static float jump = 0.0f, crouch = 0.0f;
   float t = synthetic_tick_++ / 30.0f;
-  float sway = std::sin(t * 1.5f) * 25.0f;
+  if (FigureKey('G')) pos_x -= 0.03f;
+  if (FigureKey('J')) pos_x += 0.03f;
+  if (FigureKey('Y')) pos_z += 0.03f;
+  if (FigureKey('H')) pos_z -= 0.03f;
+  if (FigureKey('V')) {
+    pos_x = 0.0f;
+    pos_z = 2.7f;
+  }
+  pos_x = std::clamp(pos_x, -1.0f, 1.0f);
+  pos_z = std::clamp(pos_z, 1.5f, 3.4f);
+  // Poses ease in and out, so the tracker sees motion rather than a jump cut.
+  auto ease = [](float& v, bool on, float step) {
+    v = std::clamp(v + (on ? step : -step), 0.0f, 1.0f);
+  };
+  ease(up_r, FigureKey('R'), 0.12f);
+  ease(up_l, FigureKey('T'), 0.12f);
+  ease(swipe, FigureKey('B'), 0.2f);
+  ease(punch, FigureKey('N'), 0.25f);
+  ease(jump, FigureKey(0x20), 0.2f);
+  ease(crouch, FigureKey('C'), 0.12f);
+
   const float fx = 525.0f;
+  const float kFloor = -0.9f;  // metres below the camera
   for (uint32_t y = 0; y < kHeight; ++y) {
+    float mm = 3800.0f;
+    float dy = static_cast<float>(y) - 240.0f;
+    if (dy > 1.0f) {
+      mm = std::min(mm, -kFloor * 1000.0f * fx / dy);
+    }
+    uint8_t shade = static_cast<uint8_t>(60 + (y * 80) / kHeight);
     for (uint32_t x = 0; x < kWidth; ++x) {
-      float mm = 3500.0f;
-      // Floor 0.9 m below the camera: rows below the horizon hit it first.
-      float dy = static_cast<float>(y) - 240.0f;
-      if (dy > 1.0f) {
-        mm = std::min(mm, 900.0f * fx / dy);
-      }
-      // Body in image coordinates, centred, 2.2 m away (1 m ~ 239 px).
-      float px = static_cast<float>(x) - 320.0f - sway;
-      float py = static_cast<float>(y);
-      bool body = false;
-      // Head.
-      if ((px * px) / (24.0f * 24.0f) +
-              ((py - 95.0f) * (py - 95.0f)) / (30.0f * 30.0f) <=
-          1.0f) {
-        body = true;
-      }
-      // Torso.
-      if (std::abs(px) < 45.0f && py > 125.0f && py < 290.0f) {
-        body = true;
-      }
-      // Arms out to the sides.
-      if (std::abs(px) < 190.0f && py > 135.0f && py < 160.0f) {
-        body = true;
-      }
-      // Legs.
-      if (py >= 290.0f && py < 445.0f &&
-          (std::abs(px - 22.0f) < 18.0f || std::abs(px + 22.0f) < 18.0f)) {
-        body = true;
-      }
-      if (body) {
-        mm = 2200.0f + std::abs(px) * 0.3f;
-      }
       depth_mm_[y * kWidth + x] = static_cast<uint16_t>(mm);
       uint8_t* p = &rgb_[(y * kWidth + x) * 3];
-      uint8_t shade =
-          body ? 200 : static_cast<uint8_t>(60 + (y * 80) / kHeight);
-      p[0] = shade;
-      p[1] = body ? 150 : shade;
-      p[2] = body ? 120 : shade;
+      p[0] = p[1] = p[2] = shade;
     }
   }
+
+  struct P {
+    float x, y, z;
+  };
+  // A rounded limb from a to b, radius r (metres). x is the image's right,
+  // y is up from the camera, z is added to the figure's distance.
+  auto limb = [&](P a, P b, float r) {
+    const float za = pos_z + a.z, zb = pos_z + b.z;
+    const float ax = 320.0f + (pos_x + away * 2.5f + a.x) * fx / za;
+    const float ay = 240.0f - a.y * fx / za;
+    const float bx = 320.0f + (pos_x + away * 2.5f + b.x) * fx / zb;
+    const float by = 240.0f - b.y * fx / zb;
+    const float reach = r * fx / std::min(za, zb) + 1.0f;
+    const int x0 = std::max(0, static_cast<int>(std::min(ax, bx) - reach));
+    const int x1 = std::min(static_cast<int>(kWidth) - 1,
+                            static_cast<int>(std::max(ax, bx) + reach));
+    const int y0 = std::max(0, static_cast<int>(std::min(ay, by) - reach));
+    const int y1 = std::min(static_cast<int>(kHeight) - 1,
+                            static_cast<int>(std::max(ay, by) + reach));
+    const float vx = bx - ax, vy = by - ay;
+    const float len2 = vx * vx + vy * vy;
+    for (int y = y0; y <= y1; ++y) {
+      for (int x = x0; x <= x1; ++x) {
+        float s = len2 > 0 ? ((x - ax) * vx + (y - ay) * vy) / len2 : 0.0f;
+        s = std::clamp(s, 0.0f, 1.0f);
+        const float z = za + (zb - za) * s;
+        const float d = std::hypot(x - ax - vx * s, y - ay - vy * s) * z / fx;
+        if (d > r) {
+          continue;
+        }
+        const uint16_t mm =
+            static_cast<uint16_t>((z - std::sqrt(r * r - d * d)) * 1000.0f);
+        const uint32_t i = y * kWidth + x;
+        if (mm < depth_mm_[i]) {
+          depth_mm_[i] = mm;
+          rgb_[i * 3] = 200;
+          rgb_[i * 3 + 1] = 150;
+          rgb_[i * 3 + 2] = 120;
+        }
+      }
+    }
+  };
+
+  // Legs swing while walking in or out.
+  const bool walking = away > 0.0f && away < 1.0f;
+  const float stride = walking ? std::sin(t * 8.0f) * 0.2f : 0.0f;
+  const float lift = jump * 0.25f;
+  const float drop = lift - crouch * 0.3f;
+  const float sway = std::sin(t * 1.5f) * 0.015f;
+  // Head, neck, torso, hips.
+  limb({sway, 0.68f + drop, 0}, {sway, 0.65f + drop, 0}, 0.11f);
+  limb({sway, 0.56f + drop, 0}, {sway, 0.50f + drop, 0}, 0.055f);
+  limb({sway, 0.38f + drop, 0}, {0, 0.08f + drop, 0}, 0.15f);
+  limb({-0.09f, 0.45f + drop, 0}, {0.09f, 0.45f + drop, 0}, 0.09f);
+  limb({-0.08f, 0.04f + drop, 0}, {0.08f, 0.04f + drop, 0}, 0.11f);
+  // Legs: knees come forward when crouching.
+  for (float side : {-1.0f, 1.0f}) {
+    P hip{side * 0.10f, 0.0f + drop, 0};
+    P foot{side * (0.15f + stride * 0.5f), kFloor + 0.06f + lift, 0};
+    P knee{side * 0.13f, (hip.y + foot.y) * 0.5f, -crouch * 0.25f};
+    limb(hip, knee, 0.075f);
+    limb(knee, foot, 0.06f);
+    limb(foot, {foot.x, foot.y - 0.02f, -0.12f}, 0.045f);
+  }
+  // Arms. The player faces the camera: their right arm is on the image's left.
+  auto arm = [&](float side, float up, float sw, float pu) {
+    auto mix = [](P a, P b, float s) {
+      return P{a.x + (b.x - a.x) * s, a.y + (b.y - a.y) * s,
+               a.z + (b.z - a.z) * s};
+    };
+    P shoulder{side * 0.19f, 0.45f, 0};
+    P elbow{side * 0.31f, 0.21f, 0};
+    P hand{side * 0.39f, -0.02f, -0.03f};
+    elbow = mix(elbow, {side * 0.38f, 0.52f, -0.05f}, up);
+    hand = mix(hand, {side * 0.36f, 0.80f, -0.08f}, up);
+    // Swipe: the arm stretched out, carried across the body.
+    elbow = mix(elbow, {-side * 0.02f, 0.38f, -0.28f}, sw);
+    hand = mix(hand, {-side * 0.30f, 0.38f, -0.40f}, sw);
+    elbow = mix(elbow, {side * 0.22f, 0.40f, -0.28f}, pu);
+    hand = mix(hand, {side * 0.20f, 0.42f, -0.55f}, pu);
+    shoulder.y += drop;
+    elbow.y += drop;
+    hand.y += drop;
+    limb(shoulder, elbow, 0.055f);
+    limb(elbow, hand, 0.042f);
+    limb(hand, hand, 0.06f);
+  };
+  arm(-1.0f, up_r, swipe, punch);
+  arm(1.0f, up_l, 0.0f, 0.0f);
+
+  // Sensor-like noise: depth jitter growing with distance, ragged edges and
+  // a few holes, as a real Kinect picture has.
+  auto random = [&]() {
+    seed = seed * 1664525u + 1013904223u;
+    return seed >> 16;
+  };
+  for (uint32_t i = 0; i < kPixels; ++i) {
+    const int d = depth_mm_[i];
+    const int amp = 1 + d * d / 1500000;
+    int v = d + static_cast<int>(random() % (2 * amp + 1)) - amp;
+    const uint32_t x = i % kWidth;
+    const bool edge = x > 0 && x + 1 < kWidth &&
+                      std::abs(d - static_cast<int>(depth_mm_[i + 1])) > 300;
+    if ((edge && random() % 2) || random() % 500 == 0) {
+      v = 0;
+    }
+    depth_mm_[i] = static_cast<uint16_t>(v);
+    const int n = static_cast<int>(random() % 7) - 3;
+    for (int c = 0; c < 3; ++c) {
+      rgb_[i * 3 + c] =
+          static_cast<uint8_t>(std::clamp(rgb_[i * 3 + c] + n, 0, 255));
+    }
+  }
+
   ++depth_frame_;
   ++color_frame_;
 }
