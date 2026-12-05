@@ -444,6 +444,29 @@ static bool FigureKey(int vk) {
 #endif
 }
 
+// The mouse over Xenia's window, 0..1 from its top left, while the right
+// button is held.
+static bool FigurePointer(float& u, float& v) {
+#if XE_PLATFORM_WIN32
+  if (!FigureKey(VK_RBUTTON)) {
+    return false;
+  }
+  HWND window = GetForegroundWindow();
+  POINT p;
+  RECT r;
+  if (!GetCursorPos(&p) || !ScreenToClient(window, &p) ||
+      !GetClientRect(window, &r) || r.right <= 0 || r.bottom <= 0) {
+    return false;
+  }
+  u = std::clamp(static_cast<float>(p.x) / r.right, 0.0f, 1.0f);
+  v = std::clamp(static_cast<float>(p.y) / r.bottom, 0.0f, 1.0f);
+  return true;
+#else
+  u = v = 0.5f;
+  return true;
+#endif
+}
+
 void NuiCamera::SynthesizeFrames() {
   // A person in front of a wall and a floor, posed from the keyboard:
   // G/J step left/right, Y/H step back/forward, R/T raise right/left hand,
@@ -483,6 +506,16 @@ void NuiCamera::SynthesizeFrames() {
   ease(punch, FigureKey('N'), 0.25f);
   ease(jump, FigureKey(0x20), 0.2f);
   ease(crouch, FigureKey('C'), 0.12f);
+
+  // Right mouse button: the right hand reaches forward and follows the mouse.
+  static float point = 0.0f, point_u = 0.5f, point_v = 0.5f;
+  float u = 0.0f, v = 0.0f;
+  const bool pointing = FigurePointer(u, v);
+  if (pointing) {
+    point_u += (u - point_u) * 0.35f;
+    point_v += (v - point_v) * 0.35f;
+  }
+  ease(point, pointing, 0.12f);
 
   const float fx = 525.0f;
   const float kFloor = -0.9f;  // metres below the camera
@@ -579,6 +612,14 @@ void NuiCamera::SynthesizeFrames() {
     hand = mix(hand, {-side * 0.30f, 0.38f, -0.40f}, sw);
     elbow = mix(elbow, {side * 0.22f, 0.40f, -0.28f}, pu);
     hand = mix(hand, {side * 0.20f, 0.42f, -0.55f}, pu);
+    if (side < 0 && point > 0.0f) {
+      // The image's left is the player's right, so the mouse runs mirrored.
+      const P target{0.16f - 0.80f * point_u, 0.75f - 0.65f * point_v, -0.48f};
+      const P bend{(shoulder.x + target.x) * 0.5f - 0.06f,
+                   (shoulder.y + target.y) * 0.5f - 0.10f, -0.22f};
+      elbow = mix(elbow, bend, point);
+      hand = mix(hand, target, point);
+    }
     shoulder.y += drop;
     elbow.y += drop;
     hand.y += drop;
