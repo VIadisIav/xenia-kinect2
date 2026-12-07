@@ -489,7 +489,7 @@ void NuiCamera::SynthesizeFrames() {
   //   2 draw bow            F hold to aim, release to shoot
   //   3 draw throwing stars G throw
   //   Q hold to block       E kick                  R hold for magic mode
-  //   T thunder push (5: hands apart variant)        Y lightning storm       Space jump (earthquake)
+  //   T/5/6 thunder push steps, 8 all at once, 7 hands apart        Y lightning storm       Space jump (earthquake)
   //   C crouch              N/B/U/I left hand swipes
   static bool inside = false;
   static float away = 1.0f;  // 0 in place, 1 gone
@@ -573,7 +573,11 @@ void NuiCamera::SynthesizeFrames() {
   const FigurePose shot =
       right(aim, {0.50f, 0.45f, 0.12f}, {0.14f, 0.48f, 0.10f});
   const FigurePose block = both({0.28f, 0.70f, -0.08f}, {0.05f, 0.86f, -0.12f});
-  const FigurePose magic = both({0.32f, 0.26f, -0.12f}, {0.05f, 0.33f, -0.30f});
+  const FigurePose magic = both({0.32f, 0.28f, -0.16f}, {0.045f, 0.34f, -0.34f});
+  // The game's push tutorial shows two poses: fists a little apart in front
+  // of the chest, then fists at shoulder height, apart.
+  const FigurePose spell_a = both({0.30f, 0.30f, -0.16f}, {0.09f, 0.36f, -0.32f});
+  const FigurePose spell_b = both({0.30f, 0.46f, -0.14f}, {0.20f, 0.52f, -0.30f});
   // The tracker loses a hand that touches the other one, so the push starts
   // and ends with the hands a shoulder width apart.
   const FigurePose push_ready = both({0.30f, 0.34f, -0.12f},
@@ -582,6 +586,11 @@ void NuiCamera::SynthesizeFrames() {
   // The same push straight from the hands-together pose of magic mode.
   const FigurePose push_mid = both({0.20f, 0.36f, -0.26f},
                                    {0.10f, 0.38f, -0.50f});
+  // Fists at shoulder height, as in the game's picture.
+  const FigurePose punch_ready = both({0.30f, 0.50f, -0.10f},
+                                      {0.20f, 0.54f, -0.26f});
+  const FigurePose punch_end = both({0.26f, 0.52f, -0.36f},
+                                    {0.20f, 0.54f, -0.66f});
   const FigurePose push_end = both({0.24f, 0.40f, -0.40f},
                                    {0.15f, 0.42f, -0.74f});
   const FigurePose sky = right(rest, {0.33f, 0.62f, -0.10f},
@@ -662,9 +671,26 @@ void NuiCamera::SynthesizeFrames() {
     play({{magic, 8}, {magic, 4}, {push_mid, 3}, {push_end, 3}, {push_end, 18}},
          "thunder push T (from hands together)");
   }
+  // Thunder push, step by step: hold R for magic mode, then T for the first
+  // pose of the game's picture, 5 for the second, 6 to push forward from it.
+  // 8 does all three at once; 7 is the hands-apart waist-high push.
+  if (pressed('T')) {
+    play({{spell_a, 8}, {spell_a, 40}}, "push step T (fists at chest)");
+  }
   if (pressed('5')) {
+    play({{spell_b, 8}, {spell_b, 40}}, "push step 5 (fists at shoulders)");
+  }
+  if (pressed('6')) {
+    play({{punch_end, 4}, {punch_end, 20}}, "push step 6 (forward)");
+  }
+  if (pressed('8')) {
+    play({{spell_a, 10}, {spell_a, 8}, {spell_b, 8}, {spell_b, 6},
+          {punch_end, 4}, {punch_end, 20}},
+         "thunder push 8 (all steps)");
+  }
+  if (pressed('7')) {
     play({{magic, 6}, {push_ready, 8}, {push_ready, 4}, {push, 4}, {push, 16}},
-         "thunder push 5 (hands apart)");
+         "thunder push 7 (hands apart)");
   }
   if (pressed('Y')) play({{sky, 10}, {sky, 15}, {strike, 8}, {strike, 8}});
   if (pressed(0x20)) play({{dip, 6}, {air, 5}, {air, 4}, {dip, 5}});
