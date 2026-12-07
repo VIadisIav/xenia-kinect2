@@ -541,10 +541,10 @@ void NuiCamera::SynthesizeFrames() {
     return left(right(rest, e, h), e, h);
   };
 
-  const FigurePose sword = right(rest, {0.32f, 0.60f, -0.06f},
-                                 {0.18f, 0.62f, 0.14f});
-  const FigurePose bow = left(rest, {0.32f, 0.60f, -0.06f},
-                              {0.18f, 0.62f, 0.14f});
+  const FigurePose sword = right(rest, {0.34f, 0.62f, 0.02f},
+                                 {0.18f, 0.66f, 0.24f});
+  const FigurePose bow = left(rest, {0.34f, 0.62f, 0.02f},
+                              {0.18f, 0.66f, 0.24f});
   const FigurePose stars = both({0.45f, 0.45f, 0}, {0.72f, 0.45f, 0});
   const FigurePose slice_out = right(rest, {0.45f, 0.45f, -0.10f},
                                      {0.70f, 0.45f, -0.15f});
@@ -563,15 +563,15 @@ void NuiCamera::SynthesizeFrames() {
                                        {0.62f, 0.42f, -0.42f});
   const FigurePose swipe_hi_in = left(rest, {0.15f, 0.38f, -0.30f},
                                       {-0.30f, 0.42f, -0.42f});
-  const FigurePose throw_from = right(rest, {0.15f, 0.25f, -0.18f},
-                                      {-0.15f, 0.35f, -0.32f});
-  const FigurePose throw_to = right(rest, {0.38f, 0.45f, -0.28f},
-                                    {0.55f, 0.47f, -0.48f});
+  const FigurePose throw_from = right(rest, {0.36f, 0.50f, 0.10f},
+                                      {0.30f, 0.56f, 0.12f});
+  const FigurePose throw_to = right(rest, {0.30f, 0.44f, -0.34f},
+                                    {0.26f, 0.42f, -0.70f});
   const FigurePose aim =
       left(right(rest, {0.25f, 0.34f, -0.22f}, {-0.02f, 0.44f, -0.46f}),
            {0.22f, 0.44f, -0.28f}, {0.20f, 0.45f, -0.56f});
   const FigurePose shot =
-      right(aim, {0.46f, 0.45f, 0.04f}, {0.17f, 0.50f, -0.06f});
+      right(aim, {0.50f, 0.45f, 0.12f}, {0.14f, 0.48f, 0.10f});
   const FigurePose block = both({0.28f, 0.70f, -0.08f}, {0.05f, 0.86f, -0.12f});
   const FigurePose magic = both({0.32f, 0.26f, -0.12f}, {0.05f, 0.33f, -0.30f});
   const FigurePose push = both({0.18f, 0.40f, -0.30f}, {0.07f, 0.40f, -0.58f});
@@ -580,11 +580,11 @@ void NuiCamera::SynthesizeFrames() {
   const FigurePose strike = right(rest, {0.28f, 0.22f, -0.22f},
                                   {0.18f, 0.08f, -0.48f});
   FigurePose knee_up = rest;
-  knee_up.knee = {0.12f, -0.30f, -0.28f};
-  knee_up.foot = {0.12f, -0.68f, -0.22f};
+  knee_up.knee = {0.12f, -0.22f, -0.38f};
+  knee_up.foot = {0.12f, -0.56f, -0.30f};
   FigurePose kick = rest;
-  kick.knee = {0.12f, -0.30f, -0.34f};
-  kick.foot = {0.12f, -0.48f, -0.72f};
+  kick.knee = {0.12f, -0.22f, -0.46f};
+  kick.foot = {0.12f, -0.24f, -0.98f};
   FigurePose dip = rest;
   dip.crouch = 0.6f;
   FigurePose air = rest;
@@ -636,17 +636,25 @@ void NuiCamera::SynthesizeFrames() {
           {swipe_hi_out, 12}},
          "swipe I (chest, outwards)");
   }
-  if (pressed('1')) play({{rest, 8}, {rest, 4}, {sword, 10}, {sword, 24}});
-  if (pressed('2')) play({{rest, 8}, {rest, 4}, {bow, 10}, {bow, 24}});
+  if (pressed('1')) {
+    play({{rest, 8}, {rest, 4}, {sword, 8}, {rest, 6}, {sword, 8}, {sword, 30}});
+  }
+  if (pressed('2')) {
+    play({{rest, 8}, {rest, 4}, {bow, 8}, {rest, 6}, {bow, 8}, {bow, 30}});
+  }
   if (pressed('3')) play({{rest, 8}, {rest, 4}, {stars, 10}, {stars, 24}});
-  if (pressed('G')) play({{throw_from, 8}, {throw_to, 5}, {throw_to, 8}});
-  if (pressed('E')) play({{knee_up, 6}, {kick, 5}, {kick, 6}, {knee_up, 5}});
+  if (pressed('G')) {
+    play({{throw_from, 10}, {throw_from, 6}, {throw_to, 3}, {throw_to, 14}});
+  }
+  if (pressed('E')) {
+    play({{rest, 4}, {knee_up, 6}, {kick, 3}, {kick, 12}, {knee_up, 6}});
+  }
   if (pressed('T')) play({{magic, 8}, {push, 5}, {push, 12}});
   if (pressed('Y')) play({{sky, 10}, {sky, 15}, {strike, 8}, {strike, 8}});
   if (pressed(0x20)) play({{dip, 6}, {air, 5}, {air, 4}, {dip, 5}});
   const bool aiming = FigureKey('F');
   static bool was_aiming = false;
-  if (was_aiming && !aiming) play({{shot, 6}, {shot, 12}});
+  if (was_aiming && !aiming) play({{shot, 4}, {shot, 16}});
   was_aiming = aiming;
 
   // Poses between two others, joint by joint.
