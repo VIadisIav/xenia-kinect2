@@ -489,7 +489,7 @@ void NuiCamera::SynthesizeFrames() {
   //   2 draw bow            F hold to aim, release to shoot
   //   3 draw throwing stars G throw
   //   Q hold to block       E kick                  R hold for magic mode
-  //   T thunder push        Y lightning storm       Space jump (earthquake)
+  //   T thunder push (5: hands apart variant)        Y lightning storm       Space jump (earthquake)
   //   C crouch              N/B/U/I left hand swipes
   static bool inside = false;
   static float away = 1.0f;  // 0 in place, 1 gone
@@ -579,6 +579,11 @@ void NuiCamera::SynthesizeFrames() {
   const FigurePose push_ready = both({0.30f, 0.34f, -0.12f},
                                      {0.20f, 0.40f, -0.30f});
   const FigurePose push = both({0.26f, 0.40f, -0.40f}, {0.20f, 0.42f, -0.74f});
+  // The same push straight from the hands-together pose of magic mode.
+  const FigurePose push_mid = both({0.20f, 0.36f, -0.26f},
+                                   {0.10f, 0.38f, -0.50f});
+  const FigurePose push_end = both({0.24f, 0.40f, -0.40f},
+                                   {0.15f, 0.42f, -0.74f});
   const FigurePose sky = right(rest, {0.33f, 0.62f, -0.10f},
                                {0.30f, 0.88f, -0.18f});
   const FigurePose strike = right(rest, {0.28f, 0.22f, -0.22f},
@@ -654,7 +659,12 @@ void NuiCamera::SynthesizeFrames() {
     play({{rest, 4}, {knee_up, 6}, {kick, 3}, {kick, 12}, {knee_up, 6}});
   }
   if (pressed('T')) {
-    play({{magic, 6}, {push_ready, 8}, {push_ready, 4}, {push, 4}, {push, 16}});
+    play({{magic, 8}, {magic, 4}, {push_mid, 3}, {push_end, 3}, {push_end, 18}},
+         "thunder push T (from hands together)");
+  }
+  if (pressed('5')) {
+    play({{magic, 6}, {push_ready, 8}, {push_ready, 4}, {push, 4}, {push, 16}},
+         "thunder push 5 (hands apart)");
   }
   if (pressed('Y')) play({{sky, 10}, {sky, 15}, {strike, 8}, {strike, 8}});
   if (pressed(0x20)) play({{dip, 6}, {air, 5}, {air, 4}, {dip, 5}});
