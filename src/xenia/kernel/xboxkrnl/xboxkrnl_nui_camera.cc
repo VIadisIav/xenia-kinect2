@@ -636,9 +636,9 @@ void NuiCamera::SynthesizeFrames() {
           {swipe_hi_out, 12}},
          "swipe I (chest, outwards)");
   }
-  if (pressed('1')) play({{sword, 10}, {sword, 18}});
-  if (pressed('2')) play({{bow, 10}, {bow, 18}});
-  if (pressed('3')) play({{stars, 10}, {stars, 24}});
+  if (pressed('1')) play({{rest, 8}, {rest, 4}, {sword, 10}, {sword, 24}});
+  if (pressed('2')) play({{rest, 8}, {rest, 4}, {bow, 10}, {bow, 24}});
+  if (pressed('3')) play({{rest, 8}, {rest, 4}, {stars, 10}, {stars, 24}});
   if (pressed('G')) play({{throw_from, 8}, {throw_to, 5}, {throw_to, 8}});
   if (pressed('E')) play({{knee_up, 6}, {kick, 5}, {kick, 6}, {knee_up, 5}});
   if (pressed('T')) play({{magic, 8}, {push, 5}, {push, 12}});
