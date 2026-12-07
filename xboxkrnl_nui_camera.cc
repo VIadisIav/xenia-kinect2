@@ -444,34 +444,232 @@ static bool FigureKey(int vk) {
 #endif
 }
 
+// The mouse over Xenia's window, 0..1 from its top left, while the right
+// button is held.
+static bool FigurePointer(float& u, float& v) {
+#if XE_PLATFORM_WIN32
+  if (!FigureKey(VK_RBUTTON)) {
+    return false;
+  }
+  HWND window = GetForegroundWindow();
+  POINT p;
+  RECT r;
+  if (!GetCursorPos(&p) || !ScreenToClient(window, &p) ||
+      !GetClientRect(window, &r) || r.right <= 0 || r.bottom <= 0) {
+    return false;
+  }
+  u = std::clamp(static_cast<float>(p.x) / r.right, 0.0f, 1.0f);
+  v = std::clamp(static_cast<float>(p.y) / r.bottom, 0.0f, 1.0f);
+  return true;
+#else
+  u = v = 0.5f;
+  return true;
+#endif
+}
+
+namespace {
+struct FigurePoint {
+  float x, y, z;
+};
+// Arm joints are given for either arm: x is outward from the body (negative
+// crosses it), y is up from the camera, z is negative towards the camera.
+struct FigurePose {
+  FigurePoint er, hr, el, hl;  // right elbow and hand, left elbow and hand
+  FigurePoint knee, foot;      // right leg
+  float lift, crouch;
+};
+}  // namespace
+
 void NuiCamera::SynthesizeFrames() {
-  // A person in front of a wall and a floor, posed from the keyboard:
-  // G/J step left/right, Y/H step back/forward, R/T raise right/left hand,
-  // B swipe with the right hand, N punch, Space jump, C crouch, V reset.
-  static float pos_x = 0.0f, pos_z = 2.7f;
-  static float up_r = 0.0f, up_l = 0.0f, swipe = 0.0f, punch = 0.0f;
-  static float jump = 0.0f, crouch = 0.0f;
+  // A person in front of a wall and a floor, posed from the keyboard and the
+  // mouse. The room starts empty.
+  //   M walk in / leave     V back to the centre    A/D step left/right
+  //   W/S closer/farther    right mouse button: right hand follows the mouse
+  //   1 draw sword          left mouse button or J: slice (alternating)
+  //   2 draw bow            F hold to aim, release to shoot
+  //   3 draw throwing stars G throw
+  //   Q hold to block       E kick                  R hold for magic mode
+  //   T thunder push        Y lightning storm       Space jump (earthquake)
+  //   C crouch
+  static bool inside = false;
+  static float away = 1.0f;  // 0 in place, 1 gone
+  static float pos_x = 0.0f, pos_z = 2.9f;
+  static float point_u = 0.5f, point_v = 0.5f;
+  static uint32_t seed = 12345;
   float t = synthetic_tick_++ / 30.0f;
-  if (FigureKey('G')) pos_x -= 0.03f;
-  if (FigureKey('J')) pos_x += 0.03f;
-  if (FigureKey('Y')) pos_z += 0.03f;
-  if (FigureKey('H')) pos_z -= 0.03f;
+
+  static bool was_down[256] = {};
+  auto pressed = [&](int vk) {
+    const bool down = FigureKey(vk);
+    const bool edge = down && !was_down[vk];
+    was_down[vk] = down;
+    return edge;
+  };
+
+  if (pressed('M')) {
+    inside = !inside;
+    XELOGI("PsCam: test figure {}", inside ? "walks in" : "leaves");
+  }
+  away = std::clamp(away + (inside ? -0.01f : 0.01f), 0.0f, 1.0f);
+  // The player faces the camera: their right is the image's left.
+  if (FigureKey('A')) pos_x += 0.04f;
+  if (FigureKey('D')) pos_x -= 0.04f;
+  if (FigureKey('W')) pos_z -= 0.03f;
+  if (FigureKey('S')) pos_z += 0.03f;
   if (FigureKey('V')) {
     pos_x = 0.0f;
-    pos_z = 2.7f;
+    pos_z = 2.9f;
   }
   pos_x = std::clamp(pos_x, -1.0f, 1.0f);
   pos_z = std::clamp(pos_z, 1.5f, 3.4f);
-  // Poses ease in and out, so the tracker sees motion rather than a jump cut.
-  auto ease = [](float& v, bool on, float step) {
-    v = std::clamp(v + (on ? step : -step), 0.0f, 1.0f);
+
+  const FigurePose rest{{0.31f, 0.21f, 0},     {0.39f, -0.02f, -0.03f},
+                        {0.31f, 0.21f, 0},     {0.39f, -0.02f, -0.03f},
+                        {0.12f, -0.42f, 0},    {0.15f, -0.84f, 0},
+                        0.0f,                  0.0f};
+  auto right = [](FigurePose p, FigurePoint e, FigurePoint h) {
+    p.er = e;
+    p.hr = h;
+    return p;
   };
-  ease(up_r, FigureKey('R'), 0.12f);
-  ease(up_l, FigureKey('T'), 0.12f);
-  ease(swipe, FigureKey('B'), 0.2f);
-  ease(punch, FigureKey('N'), 0.25f);
-  ease(jump, FigureKey(0x20), 0.2f);
-  ease(crouch, FigureKey('C'), 0.12f);
+  auto left = [](FigurePose p, FigurePoint e, FigurePoint h) {
+    p.el = e;
+    p.hl = h;
+    return p;
+  };
+  auto both = [&](FigurePoint e, FigurePoint h) {
+    return left(right(rest, e, h), e, h);
+  };
+
+  const FigurePose sword = right(rest, {0.32f, 0.60f, -0.06f},
+                                 {0.18f, 0.62f, 0.14f});
+  const FigurePose bow = left(rest, {0.32f, 0.60f, -0.06f},
+                              {0.18f, 0.62f, 0.14f});
+  const FigurePose stars = both({0.45f, 0.45f, 0}, {0.72f, 0.45f, 0});
+  const FigurePose slice_out = right(rest, {0.45f, 0.45f, -0.10f},
+                                     {0.70f, 0.45f, -0.15f});
+  const FigurePose slice_mid = right(rest, {0.22f, 0.42f, -0.28f},
+                                     {0.20f, 0.42f, -0.55f});
+  const FigurePose slice_in = right(rest, {0.03f, 0.37f, -0.26f},
+                                    {-0.28f, 0.38f, -0.36f});
+  const FigurePose throw_from = right(rest, {0.15f, 0.25f, -0.18f},
+                                      {-0.15f, 0.35f, -0.32f});
+  const FigurePose throw_to = right(rest, {0.38f, 0.45f, -0.28f},
+                                    {0.55f, 0.47f, -0.48f});
+  const FigurePose aim =
+      left(right(rest, {0.25f, 0.34f, -0.22f}, {-0.02f, 0.44f, -0.46f}),
+           {0.22f, 0.44f, -0.28f}, {0.20f, 0.45f, -0.56f});
+  const FigurePose shot =
+      right(aim, {0.46f, 0.45f, 0.04f}, {0.17f, 0.50f, -0.06f});
+  const FigurePose block = both({0.28f, 0.70f, -0.08f}, {0.05f, 0.86f, -0.12f});
+  const FigurePose magic = both({0.32f, 0.26f, -0.12f}, {0.05f, 0.33f, -0.30f});
+  const FigurePose push = both({0.18f, 0.40f, -0.30f}, {0.07f, 0.40f, -0.58f});
+  const FigurePose sky = right(rest, {0.33f, 0.62f, -0.10f},
+                               {0.30f, 0.88f, -0.18f});
+  const FigurePose strike = right(rest, {0.28f, 0.22f, -0.22f},
+                                  {0.18f, 0.08f, -0.48f});
+  FigurePose knee_up = rest;
+  knee_up.knee = {0.12f, -0.30f, -0.28f};
+  knee_up.foot = {0.12f, -0.68f, -0.22f};
+  FigurePose kick = rest;
+  kick.knee = {0.12f, -0.30f, -0.34f};
+  kick.foot = {0.12f, -0.48f, -0.72f};
+  FigurePose dip = rest;
+  dip.crouch = 0.6f;
+  FigurePose air = rest;
+  air.lift = 0.32f;
+
+  // A timed gesture: each step moves to its pose over so many frames.
+  struct Step {
+    FigurePose pose;
+    int frames;
+  };
+  static std::vector<Step> script;
+  static size_t step = 0;
+  static int frame = 0;
+  static FigurePose now = rest, from = rest;
+  auto play = [&](std::vector<Step> steps) {
+    script = std::move(steps);
+    step = 0;
+    frame = 0;
+    from = now;
+  };
+  static bool slice_back = false;
+  const bool click = pressed(0x01);
+  const bool slice_key = pressed('J');
+  if (click || slice_key) {
+    const FigurePose& s0 = slice_back ? slice_in : slice_out;
+    const FigurePose& s1 = slice_back ? slice_out : slice_in;
+    slice_back = !slice_back;
+    play({{s0, 8}, {slice_mid, 3}, {s1, 3}, {s1, 6}});
+  }
+  if (pressed('1')) play({{sword, 10}, {sword, 18}});
+  if (pressed('2')) play({{bow, 10}, {bow, 18}});
+  if (pressed('3')) play({{stars, 10}, {stars, 24}});
+  if (pressed('G')) play({{throw_from, 8}, {throw_to, 5}, {throw_to, 8}});
+  if (pressed('E')) play({{knee_up, 6}, {kick, 5}, {kick, 6}, {knee_up, 5}});
+  if (pressed('T')) play({{magic, 8}, {push, 5}, {push, 12}});
+  if (pressed('Y')) play({{sky, 10}, {sky, 15}, {strike, 8}, {strike, 8}});
+  if (pressed(0x20)) play({{dip, 6}, {air, 5}, {air, 4}, {dip, 5}});
+  const bool aiming = FigureKey('F');
+  static bool was_aiming = false;
+  if (was_aiming && !aiming) play({{shot, 6}, {shot, 12}});
+  was_aiming = aiming;
+
+  // Poses between two others, joint by joint.
+  auto blend = [](const FigurePose& a, const FigurePose& b, float s) {
+    FigurePose r;
+    const float* pa = &a.er.x;
+    const float* pb = &b.er.x;
+    float* pr = &r.er.x;
+    for (size_t i = 0; i < sizeof(FigurePose) / sizeof(float); ++i) {
+      pr[i] = pa[i] + (pb[i] - pa[i]) * s;
+    }
+    return r;
+  };
+
+  float u = 0.0f, v = 0.0f;
+  const bool pointing = FigurePointer(u, v);
+  if (pointing) {
+    point_u += (u - point_u) * 0.35f;
+    point_v += (v - point_v) * 0.35f;
+  }
+
+  const bool holding = aiming || pointing || FigureKey('Q') ||
+                       FigureKey('R') || FigureKey('C');
+  if (holding) {
+    FigurePose want = rest;
+    if (aiming) {
+      want = aim;
+    } else if (FigureKey('Q')) {
+      want = block;
+    } else if (FigureKey('R')) {
+      want = magic;
+    } else if (pointing) {
+      // Offsets from the right shoulder; outward is the screen's right.
+      const FigurePoint hand{-0.16f + 0.80f * point_u,
+                             0.75f - 0.65f * point_v, -0.48f};
+      const FigurePoint elbow{(0.19f + hand.x) * 0.5f + 0.06f,
+                              (0.45f + hand.y) * 0.5f - 0.10f, -0.22f};
+      want = right(rest, elbow, hand);
+    }
+    if (FigureKey('C')) {
+      want.crouch = 1.0f;
+    }
+    now = blend(now, want, 0.3f);
+    script.clear();
+  } else if (step < script.size()) {
+    ++frame;
+    now = blend(from, script[step].pose,
+                std::min(1.0f, frame / float(script[step].frames)));
+    if (frame >= script[step].frames) {
+      from = script[step].pose;
+      ++step;
+      frame = 0;
+    }
+  } else {
+    now = blend(now, rest, 0.25f);
+  }
 
   const float fx = 525.0f;
   const float kFloor = -0.9f;  // metres below the camera
@@ -496,9 +694,9 @@ void NuiCamera::SynthesizeFrames() {
   // y is up from the camera, z is added to the figure's distance.
   auto limb = [&](P a, P b, float r) {
     const float za = pos_z + a.z, zb = pos_z + b.z;
-    const float ax = 320.0f + (pos_x + a.x) * fx / za;
+    const float ax = 320.0f + (pos_x + away * 2.5f + a.x) * fx / za;
     const float ay = 240.0f - a.y * fx / za;
-    const float bx = 320.0f + (pos_x + b.x) * fx / zb;
+    const float bx = 320.0f + (pos_x + away * 2.5f + b.x) * fx / zb;
     const float by = 240.0f - b.y * fx / zb;
     const float reach = r * fx / std::min(za, zb) + 1.0f;
     const int x0 = std::max(0, static_cast<int>(std::min(ax, bx) - reach));
@@ -531,8 +729,11 @@ void NuiCamera::SynthesizeFrames() {
     }
   };
 
-  const float lift = jump * 0.25f;
-  const float drop = lift - crouch * 0.3f;
+  // Legs swing while walking in or out.
+  const bool walking = away > 0.0f && away < 1.0f;
+  const float stride = walking ? std::sin(t * 8.0f) * 0.2f : 0.0f;
+  const float lift = now.lift;
+  const float drop = lift - now.crouch * 0.3f;
   const float sway = std::sin(t * 1.5f) * 0.015f;
   // Head, neck, torso, hips.
   limb({sway, 0.68f + drop, 0}, {sway, 0.65f + drop, 0}, 0.11f);
@@ -540,40 +741,56 @@ void NuiCamera::SynthesizeFrames() {
   limb({sway, 0.38f + drop, 0}, {0, 0.08f + drop, 0}, 0.15f);
   limb({-0.09f, 0.45f + drop, 0}, {0.09f, 0.45f + drop, 0}, 0.09f);
   limb({-0.08f, 0.04f + drop, 0}, {0.08f, 0.04f + drop, 0}, 0.11f);
-  // Legs: knees come forward when crouching.
+  // Legs. The right one (image left) can kick.
   for (float side : {-1.0f, 1.0f}) {
     P hip{side * 0.10f, 0.0f + drop, 0};
-    P foot{side * 0.15f, kFloor + 0.06f + lift, 0};
-    P knee{side * 0.13f, (hip.y + foot.y) * 0.5f, -crouch * 0.25f};
+    P foot{side * (0.15f + stride * 0.5f), kFloor + 0.06f + lift, 0};
+    P knee{side * 0.13f, (hip.y + foot.y) * 0.5f, -now.crouch * 0.25f};
+    if (side < 0) {
+      knee.x += side * (now.knee.x - rest.knee.x);
+      knee.y += now.knee.y - rest.knee.y;
+      knee.z += now.knee.z;
+      foot.y += now.foot.y - rest.foot.y;
+      foot.z += now.foot.z;
+    }
     limb(hip, knee, 0.075f);
     limb(knee, foot, 0.06f);
-    limb(foot, {foot.x, foot.y - 0.02f, -0.12f}, 0.045f);
+    limb(foot, {foot.x, foot.y - 0.02f, foot.z - 0.12f}, 0.045f);
   }
-  // Arms. The player faces the camera: their right arm is on the image's left.
-  auto arm = [&](float side, float up, float sw, float pu) {
-    auto mix = [](P a, P b, float s) {
-      return P{a.x + (b.x - a.x) * s, a.y + (b.y - a.y) * s,
-               a.z + (b.z - a.z) * s};
-    };
-    P shoulder{side * 0.19f, 0.45f, 0};
-    P elbow{side * 0.31f, 0.21f, 0};
-    P hand{side * 0.39f, -0.02f, -0.03f};
-    elbow = mix(elbow, {side * 0.38f, 0.52f, -0.05f}, up);
-    hand = mix(hand, {side * 0.36f, 0.80f, -0.08f}, up);
-    // Swipe: the arm stretched out, carried across the body.
-    elbow = mix(elbow, {-side * 0.02f, 0.38f, -0.28f}, sw);
-    hand = mix(hand, {-side * 0.30f, 0.38f, -0.40f}, sw);
-    elbow = mix(elbow, {side * 0.22f, 0.40f, -0.28f}, pu);
-    hand = mix(hand, {side * 0.20f, 0.42f, -0.55f}, pu);
-    shoulder.y += drop;
-    elbow.y += drop;
-    hand.y += drop;
+  auto arm = [&](float side, const FigurePoint& e, const FigurePoint& h) {
+    const P shoulder{side * 0.19f, 0.45f + drop, 0};
+    const P elbow{side * e.x, e.y + drop, e.z};
+    const P hand{side * h.x, h.y + drop, h.z};
     limb(shoulder, elbow, 0.055f);
     limb(elbow, hand, 0.042f);
     limb(hand, hand, 0.06f);
   };
-  arm(-1.0f, up_r, swipe, punch);
-  arm(1.0f, up_l, 0.0f, 0.0f);
+  arm(-1.0f, now.er, now.hr);
+  arm(1.0f, now.el, now.hl);
+
+  // Sensor-like noise: depth jitter growing with distance, ragged edges and
+  // a few holes, as a real Kinect picture has.
+  auto random = [&]() {
+    seed = seed * 1664525u + 1013904223u;
+    return seed >> 16;
+  };
+  for (uint32_t i = 0; i < kPixels; ++i) {
+    const int d = depth_mm_[i];
+    const int amp = 1 + d * d / 1500000;
+    int v = d + static_cast<int>(random() % (2 * amp + 1)) - amp;
+    const uint32_t x = i % kWidth;
+    const bool edge = x > 0 && x + 1 < kWidth &&
+                      std::abs(d - static_cast<int>(depth_mm_[i + 1])) > 300;
+    if ((edge && random() % 2) || random() % 500 == 0) {
+      v = 0;
+    }
+    depth_mm_[i] = static_cast<uint16_t>(v);
+    const int n = static_cast<int>(random() % 7) - 3;
+    for (int c = 0; c < 3; ++c) {
+      rgb_[i * 3 + c] =
+          static_cast<uint8_t>(std::clamp(rgb_[i * 3 + c] + n, 0, 255));
+    }
+  }
 
   ++depth_frame_;
   ++color_frame_;
