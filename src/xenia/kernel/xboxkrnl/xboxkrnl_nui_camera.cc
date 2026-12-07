@@ -574,7 +574,11 @@ void NuiCamera::SynthesizeFrames() {
       right(aim, {0.50f, 0.45f, 0.12f}, {0.14f, 0.48f, 0.10f});
   const FigurePose block = both({0.28f, 0.70f, -0.08f}, {0.05f, 0.86f, -0.12f});
   const FigurePose magic = both({0.32f, 0.26f, -0.12f}, {0.05f, 0.33f, -0.30f});
-  const FigurePose push = both({0.18f, 0.40f, -0.30f}, {0.07f, 0.40f, -0.58f});
+  // The tracker loses a hand that touches the other one, so the push starts
+  // and ends with the hands a shoulder width apart.
+  const FigurePose push_ready = both({0.30f, 0.34f, -0.12f},
+                                     {0.20f, 0.40f, -0.30f});
+  const FigurePose push = both({0.26f, 0.40f, -0.40f}, {0.20f, 0.42f, -0.74f});
   const FigurePose sky = right(rest, {0.33f, 0.62f, -0.10f},
                                {0.30f, 0.88f, -0.18f});
   const FigurePose strike = right(rest, {0.28f, 0.22f, -0.22f},
@@ -649,7 +653,9 @@ void NuiCamera::SynthesizeFrames() {
   if (pressed('E')) {
     play({{rest, 4}, {knee_up, 6}, {kick, 3}, {kick, 12}, {knee_up, 6}});
   }
-  if (pressed('T')) play({{magic, 8}, {push, 5}, {push, 12}});
+  if (pressed('T')) {
+    play({{magic, 6}, {push_ready, 8}, {push_ready, 4}, {push, 4}, {push, 16}});
+  }
   if (pressed('Y')) play({{sky, 10}, {sky, 15}, {strike, 8}, {strike, 8}});
   if (pressed(0x20)) play({{dip, 6}, {air, 5}, {air, 4}, {dip, 5}});
   const bool aiming = FigureKey('F');
@@ -676,8 +682,12 @@ void NuiCamera::SynthesizeFrames() {
     point_v += (v - point_v) * 0.35f;
   }
 
-  const bool holding = aiming || pointing || FigureKey('Q') ||
-                       FigureKey('R') || FigureKey('C');
+  // A gesture that is playing wins over Q, R and C held down, so T, Y and the
+  // others work from magic mode or a block.
+  const bool playing = step < script.size();
+  const bool holding = aiming || pointing ||
+                       (!playing && (FigureKey('Q') || FigureKey('R') ||
+                                     FigureKey('C')));
   if (holding) {
     FigurePose want = rest;
     if (aiming) {
