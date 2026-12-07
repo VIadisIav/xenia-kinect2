@@ -490,7 +490,7 @@ void NuiCamera::SynthesizeFrames() {
   //   3 draw throwing stars G throw
   //   Q hold to block       E kick                  R hold for magic mode
   //   T thunder push        Y lightning storm       Space jump (earthquake)
-  //   C crouch
+  //   C crouch              N/B left hand swipe (menus, tutorial)
   static bool inside = false;
   static float away = 1.0f;  // 0 in place, 1 gone
   static float pos_x = 0.0f, pos_z = 2.9f;
@@ -552,6 +552,10 @@ void NuiCamera::SynthesizeFrames() {
                                      {0.20f, 0.42f, -0.55f});
   const FigurePose slice_in = right(rest, {0.03f, 0.37f, -0.26f},
                                     {-0.28f, 0.38f, -0.36f});
+  const FigurePose swipe_out = left(rest, {0.40f, 0.40f, -0.30f},
+                                    {0.62f, 0.42f, -0.42f});
+  const FigurePose swipe_in = left(rest, {0.15f, 0.38f, -0.30f},
+                                   {-0.30f, 0.42f, -0.42f});
   const FigurePose throw_from = right(rest, {0.15f, 0.25f, -0.18f},
                                       {-0.15f, 0.35f, -0.32f});
   const FigurePose throw_to = right(rest, {0.38f, 0.45f, -0.28f},
@@ -602,6 +606,14 @@ void NuiCamera::SynthesizeFrames() {
     const FigurePose& s1 = slice_back ? slice_out : slice_in;
     slice_back = !slice_back;
     play({{s0, 8}, {slice_mid, 3}, {s1, 3}, {s1, 6}});
+  }
+  // Left hand swipe for the menus and the tutorial: N sweeps across the
+  // body, B sweeps outwards.
+  if (pressed('N')) {
+    play({{swipe_out, 8}, {swipe_out, 6}, {swipe_in, 7}, {swipe_in, 10}});
+  }
+  if (pressed('B')) {
+    play({{swipe_in, 8}, {swipe_in, 6}, {swipe_out, 7}, {swipe_out, 10}});
   }
   if (pressed('1')) play({{sword, 10}, {sword, 18}});
   if (pressed('2')) play({{bow, 10}, {bow, 18}});
