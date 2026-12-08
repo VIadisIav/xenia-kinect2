@@ -488,7 +488,7 @@ void NuiCamera::SynthesizeFrames() {
   //   1 draw sword          left mouse button or J: slice (alternating)
   //   2 draw bow            F hold to aim, release to shoot
   //   3 draw throwing stars G throw
-  //   Q hold to block       E kick                  R hold for magic mode
+  //   Q hold to block (O: wider)  H: wider magic mode       E kick                  R hold for magic mode
   //   T/5/6 thunder push steps, 8 all at once, 7 hands apart        Y lightning storm       Space jump (earthquake)
   //   C crouch              N/B/U/I left hand swipes
   static bool inside = false;
@@ -541,10 +541,12 @@ void NuiCamera::SynthesizeFrames() {
     return left(right(rest, e, h), e, h);
   };
 
-  const FigurePose sword = right(rest, {0.34f, 0.62f, 0.02f},
-                                 {0.18f, 0.66f, 0.24f});
-  const FigurePose bow = left(rest, {0.34f, 0.62f, 0.02f},
-                              {0.18f, 0.66f, 0.24f});
+  // Reaching back: the hand goes beside the head rather than against it,
+  // because a hand touching the head is lost by the tracker.
+  const FigurePose sword = right(rest, {0.40f, 0.56f, 0.04f},
+                                 {0.27f, 0.62f, 0.28f});
+  const FigurePose bow = left(rest, {0.40f, 0.56f, 0.04f},
+                              {0.27f, 0.62f, 0.28f});
   const FigurePose stars = both({0.45f, 0.45f, 0}, {0.72f, 0.45f, 0});
   const FigurePose slice_out = right(rest, {0.45f, 0.45f, -0.10f},
                                      {0.70f, 0.45f, -0.15f});
@@ -572,8 +574,16 @@ void NuiCamera::SynthesizeFrames() {
            {0.22f, 0.44f, -0.28f}, {0.20f, 0.45f, -0.56f});
   const FigurePose shot =
       right(aim, {0.50f, 0.45f, 0.12f}, {0.14f, 0.48f, 0.10f});
-  const FigurePose block = both({0.28f, 0.70f, -0.08f}, {0.05f, 0.86f, -0.12f});
-  const FigurePose magic = both({0.32f, 0.28f, -0.16f}, {0.045f, 0.34f, -0.34f});
+  // Block: hands together above the head, a little in front of it so they
+  // do not merge with it. O holds a wider variant.
+  const FigurePose block = both({0.30f, 0.80f, -0.06f}, {0.07f, 0.94f, -0.12f});
+  const FigurePose block_wide = both({0.34f, 0.84f, -0.08f},
+                                     {0.12f, 0.98f, -0.14f});
+  // Magic mode: hands together in front of the chest. H holds a variant with
+  // the hands a little further apart, which the tracker sees more reliably.
+  const FigurePose magic = both({0.32f, 0.30f, -0.16f}, {0.075f, 0.37f, -0.36f});
+  const FigurePose magic_wide = both({0.34f, 0.30f, -0.16f},
+                                     {0.11f, 0.37f, -0.36f});
   // The game's push tutorial shows two poses: fists a little apart in front
   // of the chest, then fists at shoulder height, apart.
   const FigurePose spell_a = both({0.30f, 0.30f, -0.16f}, {0.09f, 0.36f, -0.32f});
@@ -722,7 +732,8 @@ void NuiCamera::SynthesizeFrames() {
   // others work from magic mode or a block.
   const bool playing = step < script.size();
   const bool holding = aiming || pointing ||
-                       (!playing && (FigureKey('Q') || FigureKey('R') ||
+                       (!playing && (FigureKey('Q') || FigureKey('O') ||
+                                     FigureKey('R') || FigureKey('H') ||
                                      FigureKey('C')));
   if (holding) {
     FigurePose want = rest;
@@ -730,8 +741,12 @@ void NuiCamera::SynthesizeFrames() {
       want = aim;
     } else if (FigureKey('Q')) {
       want = block;
+    } else if (FigureKey('O')) {
+      want = block_wide;
     } else if (FigureKey('R')) {
       want = magic;
+    } else if (FigureKey('H')) {
+      want = magic_wide;
     } else if (pointing) {
       // Offsets from the right shoulder; outward is the screen's right.
       const FigurePoint hand{-0.16f + 0.80f * point_u,
