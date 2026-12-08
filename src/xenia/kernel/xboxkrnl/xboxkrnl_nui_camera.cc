@@ -661,7 +661,7 @@ void NuiCamera::SynthesizeFrames() {
     const FigurePose& s0 = slice_back ? slice_in : slice_out;
     const FigurePose& s1 = slice_back ? slice_out : slice_in;
     slice_back = !slice_back;
-    play({{s0, 8}, {slice_mid, 3}, {s1, 3}, {s1, 6}});
+    play({{s0, 8}, {slice_mid, 3}, {s1, 3}, {s1, 6}}, "sword slice");
   }
   // Left hand swipes for the menus and the tutorial. N sweeps across the
   // body and B back outwards, both at waist height; U and I do the same at
@@ -696,12 +696,14 @@ void NuiCamera::SynthesizeFrames() {
           {bow, 24}},
          "draw bow");
   }
-  if (pressed('3')) play({{rest, 8}, {rest, 4}, {stars, 10}, {stars, 24}});
+  if (pressed('3')) play({{rest, 8}, {rest, 4}, {stars, 10}, {stars, 24}}, "draw stars");
   if (pressed('G')) {
-    play({{throw_from, 10}, {throw_from, 6}, {throw_to, 3}, {throw_to, 14}});
+    play({{throw_from, 10}, {throw_from, 6}, {throw_to, 3}, {throw_to, 14}},
+         "throw star");
   }
   if (pressed('E')) {
-    play({{rest, 4}, {knee_up, 6}, {kick, 3}, {kick, 12}, {knee_up, 6}});
+    play({{rest, 4}, {knee_up, 6}, {kick, 3}, {kick, 12}, {knee_up, 6}},
+         "kick");
   }
   // Thunder push, step by step: hold R for magic mode, then T for the first
   // pose of the game's picture, 5 for the second, 6 to push forward from it.
@@ -724,8 +726,8 @@ void NuiCamera::SynthesizeFrames() {
     play({{magic, 6}, {push_ready, 8}, {push_ready, 4}, {push, 4}, {push, 16}},
          "thunder push 7 (hands apart)");
   }
-  if (pressed('Y')) play({{sky, 10}, {sky, 15}, {strike, 8}, {strike, 8}});
-  if (pressed(0x20)) play({{dip, 6}, {air, 5}, {air, 4}, {dip, 5}});
+  if (pressed('Y')) play({{sky, 10}, {sky, 15}, {strike, 8}, {strike, 8}}, "lightning Y");
+  if (pressed(0x20)) play({{dip, 6}, {air, 5}, {air, 4}, {dip, 5}}, "jump");
   // F aims and shoots like the game's picture; K is the depth variant.
   const bool aim_f = FigureKey('F');
   const bool aim_k = FigureKey('K');
