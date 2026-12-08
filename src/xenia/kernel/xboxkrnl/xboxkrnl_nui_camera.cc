@@ -486,7 +486,7 @@ void NuiCamera::SynthesizeFrames() {
   //   M walk in / leave     V back to the centre    A/D step left/right
   //   W/S closer/farther    right mouse button: right hand follows the mouse
   //   1 draw sword          left mouse button or J: slice (alternating)
-  //   2 draw bow            F hold to aim, release to shoot
+  //   2 draw bow            F hold to aim, release to shoot (K: depth variant)
   //   3 draw throwing stars G throw
   //   Q hold to block (O: wider)  H: wider magic mode       E kick                  R hold for magic mode
   //   T/5/6 thunder push steps, 8 all at once, 7 hands apart        Y lightning storm       Space jump (earthquake)
@@ -547,6 +547,16 @@ void NuiCamera::SynthesizeFrames() {
                                  {0.25f, 0.69f, 0.24f});
   const FigurePose bow = left(rest, {0.42f, 0.62f, 0.04f},
                               {0.25f, 0.69f, 0.24f});
+  // The hand rises from the belt to the head with the elbow bent, as in the
+  // game's picture: belt, halfway, head.
+  const FigurePose draw_belt_r = right(rest, {0.28f, 0.16f, -0.02f},
+                                       {0.20f, 0.10f, -0.06f});
+  const FigurePose draw_mid_r = right(rest, {0.38f, 0.40f, 0.00f},
+                                      {0.26f, 0.42f, 0.12f});
+  const FigurePose draw_belt_l = left(rest, {0.28f, 0.16f, -0.02f},
+                                      {0.20f, 0.10f, -0.06f});
+  const FigurePose draw_mid_l = left(rest, {0.38f, 0.40f, 0.00f},
+                                     {0.26f, 0.42f, 0.12f});
   const FigurePose stars = both({0.45f, 0.45f, 0}, {0.72f, 0.45f, 0});
   const FigurePose slice_out = right(rest, {0.45f, 0.45f, -0.10f},
                                      {0.70f, 0.45f, -0.15f});
@@ -569,11 +579,21 @@ void NuiCamera::SynthesizeFrames() {
                                       {0.30f, 0.56f, 0.12f});
   const FigurePose throw_to = right(rest, {0.30f, 0.44f, -0.34f},
                                     {0.26f, 0.42f, -0.70f});
-  const FigurePose aim =
+  // K: the first version, the left arm pointing at the sensor and the right
+  // hand pulling back away from it.
+  const FigurePose aim_depth =
       left(right(rest, {0.25f, 0.34f, -0.22f}, {-0.02f, 0.44f, -0.46f}),
            {0.22f, 0.44f, -0.28f}, {0.20f, 0.45f, -0.56f});
+  const FigurePose shot_depth =
+      right(aim_depth, {0.50f, 0.45f, 0.12f}, {0.14f, 0.48f, 0.10f});
+  // F: as in the game's picture. The left arm is held straight out to the
+  // side at chest height; the right fist starts in front of the chest and is
+  // pulled across to the right shoulder.
+  const FigurePose aim =
+      left(right(rest, {0.18f, 0.38f, -0.20f}, {-0.10f, 0.45f, -0.30f}),
+           {0.30f, 0.48f, -0.14f}, {0.52f, 0.49f, -0.20f});
   const FigurePose shot =
-      right(aim, {0.50f, 0.45f, 0.12f}, {0.14f, 0.48f, 0.10f});
+      right(aim, {0.40f, 0.46f, -0.08f}, {0.24f, 0.51f, -0.06f});
   // Block: hands together above the head, a little in front of it so they
   // do not merge with it. O holds a wider variant.
   const FigurePose block = both({0.30f, 0.80f, -0.06f}, {0.07f, 0.94f, -0.12f});
@@ -665,10 +685,16 @@ void NuiCamera::SynthesizeFrames() {
          "swipe I (chest, outwards)");
   }
   if (pressed('1')) {
-    play({{rest, 8}, {rest, 4}, {sword, 8}, {rest, 6}, {sword, 8}, {sword, 30}});
+    play({{rest, 6}, {draw_belt_r, 4}, {draw_mid_r, 5}, {sword, 5},
+          {sword, 10}, {draw_belt_r, 6}, {draw_mid_r, 5}, {sword, 5},
+          {sword, 24}},
+         "draw sword");
   }
   if (pressed('2')) {
-    play({{rest, 8}, {rest, 4}, {bow, 8}, {rest, 6}, {bow, 8}, {bow, 30}});
+    play({{rest, 6}, {draw_belt_l, 4}, {draw_mid_l, 5}, {bow, 5},
+          {bow, 10}, {draw_belt_l, 6}, {draw_mid_l, 5}, {bow, 5},
+          {bow, 24}},
+         "draw bow");
   }
   if (pressed('3')) play({{rest, 8}, {rest, 4}, {stars, 10}, {stars, 24}});
   if (pressed('G')) {
@@ -704,10 +730,19 @@ void NuiCamera::SynthesizeFrames() {
   }
   if (pressed('Y')) play({{sky, 10}, {sky, 15}, {strike, 8}, {strike, 8}});
   if (pressed(0x20)) play({{dip, 6}, {air, 5}, {air, 4}, {dip, 5}});
-  const bool aiming = FigureKey('F');
-  static bool was_aiming = false;
-  if (was_aiming && !aiming) play({{shot, 2}, {shot, 10}});
-  was_aiming = aiming;
+  // F aims and shoots like the game's picture; K is the depth variant.
+  const bool aim_f = FigureKey('F');
+  const bool aim_k = FigureKey('K');
+  const bool aiming = aim_f || aim_k;
+  static int was_aiming = 0;  // 1 for F, 2 for K
+  if (was_aiming && !aiming) {
+    if (was_aiming == 1) {
+      play({{shot, 2}, {shot, 10}}, "shoot F (pull across)");
+    } else {
+      play({{shot_depth, 2}, {shot_depth, 10}}, "shoot K (pull back)");
+    }
+  }
+  was_aiming = aim_f ? 1 : (aim_k ? 2 : 0);
 
   // Poses between two others, joint by joint.
   auto blend = [](const FigurePose& a, const FigurePose& b, float s) {
@@ -738,7 +773,7 @@ void NuiCamera::SynthesizeFrames() {
   if (holding) {
     FigurePose want = rest;
     if (aiming) {
-      want = aim;
+      want = aim_k && !aim_f ? aim_depth : aim;
     } else if (FigureKey('Q')) {
       want = block;
     } else if (FigureKey('O')) {
