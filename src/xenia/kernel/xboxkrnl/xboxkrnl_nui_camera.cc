@@ -703,10 +703,6 @@ void NuiCamera::SynthesizeFrames() {
   if (pressed('E')) {
     play({{rest, 4}, {knee_up, 6}, {kick, 3}, {kick, 12}, {knee_up, 6}});
   }
-  if (pressed('T')) {
-    play({{magic, 8}, {magic, 4}, {push_mid, 3}, {push_end, 3}, {push_end, 18}},
-         "thunder push T (from hands together)");
-  }
   // Thunder push, step by step: hold R for magic mode, then T for the first
   // pose of the game's picture, 5 for the second, 6 to push forward from it.
   // 8 does all three at once; 7 is the hands-apart waist-high push.
