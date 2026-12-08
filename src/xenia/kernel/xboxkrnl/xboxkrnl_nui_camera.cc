@@ -543,10 +543,10 @@ void NuiCamera::SynthesizeFrames() {
 
   // Reaching back: the hand goes beside the head rather than against it,
   // because a hand touching the head is lost by the tracker.
-  const FigurePose sword = right(rest, {0.40f, 0.56f, 0.04f},
-                                 {0.27f, 0.62f, 0.28f});
-  const FigurePose bow = left(rest, {0.40f, 0.56f, 0.04f},
-                              {0.27f, 0.62f, 0.28f});
+  const FigurePose sword = right(rest, {0.42f, 0.62f, 0.04f},
+                                 {0.25f, 0.69f, 0.24f});
+  const FigurePose bow = left(rest, {0.42f, 0.62f, 0.04f},
+                              {0.25f, 0.69f, 0.24f});
   const FigurePose stars = both({0.45f, 0.45f, 0}, {0.72f, 0.45f, 0});
   const FigurePose slice_out = right(rest, {0.45f, 0.45f, -0.10f},
                                      {0.70f, 0.45f, -0.15f});
@@ -581,9 +581,9 @@ void NuiCamera::SynthesizeFrames() {
                                      {0.12f, 0.98f, -0.14f});
   // Magic mode: hands together in front of the chest. H holds a variant with
   // the hands a little further apart, which the tracker sees more reliably.
-  const FigurePose magic = both({0.32f, 0.30f, -0.16f}, {0.075f, 0.37f, -0.36f});
-  const FigurePose magic_wide = both({0.34f, 0.30f, -0.16f},
-                                     {0.11f, 0.37f, -0.36f});
+  const FigurePose magic = both({0.30f, 0.22f, -0.08f}, {0.07f, 0.36f, -0.30f});
+  const FigurePose magic_wide = both({0.32f, 0.22f, -0.08f},
+                                     {0.11f, 0.36f, -0.30f});
   // The game's push tutorial shows two poses: fists a little apart in front
   // of the chest, then fists at shoulder height, apart.
   const FigurePose spell_a = both({0.30f, 0.30f, -0.16f}, {0.09f, 0.36f, -0.32f});
@@ -706,7 +706,7 @@ void NuiCamera::SynthesizeFrames() {
   if (pressed(0x20)) play({{dip, 6}, {air, 5}, {air, 4}, {dip, 5}});
   const bool aiming = FigureKey('F');
   static bool was_aiming = false;
-  if (was_aiming && !aiming) play({{shot, 4}, {shot, 16}});
+  if (was_aiming && !aiming) play({{shot, 2}, {shot, 10}});
   was_aiming = aiming;
 
   // Poses between two others, joint by joint.
@@ -758,7 +758,7 @@ void NuiCamera::SynthesizeFrames() {
     if (FigureKey('C')) {
       want.crouch = 1.0f;
     }
-    now = blend(now, want, 0.3f);
+    now = blend(now, want, aiming ? 0.65f : 0.3f);
     script.clear();
   } else if (step < script.size()) {
     ++frame;
