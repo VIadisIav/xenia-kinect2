@@ -486,7 +486,7 @@ void NuiCamera::SynthesizeFrames() {
   //   M walk in / leave     V back to the centre    A/D step left/right
   //   W/S closer/farther    right mouse button: right hand follows the mouse
   //   1 draw sword          left mouse button or J: slice (alternating)
-  //   2 draw bow            F hold to aim, K to shoot
+  //   2 draw bow            F hold to aim, K to shoot (L: wide pull)
   //   3 draw throwing stars G throw
   //   Q hold to block (O: wider)  E kick                  R hold for magic mode
   //   T/5/6 thunder push steps        Y lightning storm       Space jump (earthquake)
@@ -580,8 +580,14 @@ void NuiCamera::SynthesizeFrames() {
   const FigurePose aim_depth =
       left(right(rest, {0.30f, 0.34f, -0.22f}, {0.20f, 0.44f, -0.44f}),
            {0.22f, 0.44f, -0.28f}, {0.20f, 0.45f, -0.56f});
+  // L: the wide pull far out to the side (the tracker often calls that hand
+  // "inferred" there).
   const FigurePose shot_depth =
       right(aim_depth, {0.50f, 0.45f, 0.12f}, {0.14f, 0.48f, 0.10f});
+  // K: the game's second picture. The left arm stays straight and the right
+  // fist is pulled back to the chest, in front of the shoulder, elbow bent.
+  const FigurePose shot_chest =
+      right(aim_depth, {0.42f, 0.36f, 0.00f}, {0.26f, 0.38f, -0.04f});
   // F: as in the game's picture. The left arm is held straight out to the
   // side at chest height; the right fist starts in front of the chest and is
   // pulled across to the right shoulder.
@@ -713,9 +719,14 @@ void NuiCamera::SynthesizeFrames() {
   if (shot_cool > 0) {
     --shot_cool;
   }
-  if (pressed('K') && shot_cool == 0) {
-    play({{shot_depth, 2}, {shot_depth, 10}}, "shoot K (pull back)");
-    shot_cool = 25;
+  const bool shoot_k = pressed('K');
+  const bool shoot_l = pressed('L');
+  if (shoot_k && shot_cool == 0) {
+    play({{shot_chest, 4}, {shot_chest, 14}}, "shoot K (pull to chest)");
+    shot_cool = 30;
+  } else if (shoot_l && shot_cool == 0) {
+    play({{shot_depth, 2}, {shot_depth, 12}}, "shoot L (wide pull)");
+    shot_cool = 30;
   }
   const bool aiming = FigureKey('F') && step >= script.size();
 
