@@ -578,7 +578,7 @@ void NuiCamera::SynthesizeFrames() {
   // K: the first version, the left arm pointing at the sensor and the right
   // hand pulling back away from it.
   const FigurePose aim_depth =
-      left(right(rest, {0.25f, 0.34f, -0.22f}, {-0.02f, 0.44f, -0.46f}),
+      left(right(rest, {0.30f, 0.34f, -0.22f}, {0.20f, 0.44f, -0.44f}),
            {0.22f, 0.44f, -0.28f}, {0.20f, 0.45f, -0.56f});
   const FigurePose shot_depth =
       right(aim_depth, {0.50f, 0.45f, 0.12f}, {0.14f, 0.48f, 0.10f});
@@ -718,10 +718,6 @@ void NuiCamera::SynthesizeFrames() {
     shot_cool = 25;
   }
   const bool aiming = FigureKey('F') && step >= script.size();
-  // The game's bow picture starts with the fists together in front of the
-  // chest; the aim follows after about half a second.
-  static int aim_frames = 0;
-  aim_frames = aiming ? aim_frames + 1 : 0;
 
 
   // Poses between two others, joint by joint.
@@ -753,7 +749,7 @@ void NuiCamera::SynthesizeFrames() {
   if (holding) {
     FigurePose want = rest;
     if (aiming) {
-      want = aim_frames < 14 ? magic : aim_depth;
+      want = aim_depth;
     } else if (FigureKey('Q')) {
       want = block;
     } else if (FigureKey('O')) {
