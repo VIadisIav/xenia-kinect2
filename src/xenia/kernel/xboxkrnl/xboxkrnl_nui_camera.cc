@@ -486,7 +486,7 @@ void NuiCamera::SynthesizeFrames() {
   //   M walk in / leave     V back to the centre    A/D step left/right
   //   W/S closer/farther    right mouse button: right hand follows the mouse
   //   1 draw sword          left mouse button or J: slice (alternating)
-  //   2 draw bow            K hold to aim, release to shoot
+  //   2 draw bow            F hold to aim, K to shoot
   //   3 draw throwing stars G throw
   //   Q hold to block (O: wider)  E kick                  R hold for magic mode
   //   T/5/6 thunder push steps        Y lightning storm       Space jump (earthquake)
@@ -543,10 +543,10 @@ void NuiCamera::SynthesizeFrames() {
 
   // Reaching back: the hand goes beside the head rather than against it,
   // because a hand touching the head is lost by the tracker.
-  const FigurePose sword = right(rest, {0.34f, 0.70f, 0.02f},
-                                 {0.16f, 0.77f, 0.20f});
-  const FigurePose bow = left(rest, {0.34f, 0.70f, 0.02f},
-                              {0.16f, 0.77f, 0.20f});
+  const FigurePose sword = right(rest, {0.32f, 0.76f, 0.02f},
+                                 {0.12f, 0.90f, 0.16f});
+  const FigurePose bow = left(rest, {0.32f, 0.76f, 0.02f},
+                              {0.12f, 0.90f, 0.16f});
   // The hand rises from the belt to the head with the elbow bent, as in the
   // game's picture: belt, halfway, head.
   const FigurePose draw_belt_r = right(rest, {0.28f, 0.16f, -0.02f},
@@ -592,7 +592,7 @@ void NuiCamera::SynthesizeFrames() {
                                      {0.12f, 0.98f, -0.14f});
   // Magic mode: hands together in front of the chest. H holds a variant with
   // the hands a little further apart, which the tracker sees more reliably.
-  const FigurePose magic = both({0.26f, 0.24f, -0.10f}, {0.05f, 0.38f, -0.32f});
+  const FigurePose magic = both({0.27f, 0.38f, -0.10f}, {0.075f, 0.43f, -0.32f});
   // The game's push tutorial shows two poses: fists a little apart in front
   // of the chest, then fists at shoulder height, apart.
   const FigurePose spell_a = both({0.30f, 0.30f, -0.16f}, {0.09f, 0.36f, -0.32f});
@@ -700,16 +700,16 @@ void NuiCamera::SynthesizeFrames() {
   if (pressed('Y')) play({{sky, 10}, {sky, 15}, {strike, 8}, {strike, 8}}, "lightning Y");
   if (pressed(0x20)) play({{dip, 6}, {air, 5}, {air, 4}, {dip, 5}}, "jump");
   // F aims and shoots like the game's picture; K is the depth variant.
-  const bool aiming = FigureKey('K');
-  static bool was_aiming = false;
+  // F holds the aim, K shoots.
+  if (pressed('K')) {
+    play({{shot_depth, 2}, {shot_depth, 10}}, "shoot K (pull back)");
+  }
+  const bool aiming = FigureKey('F') && step >= script.size();
   // The game's bow picture starts with the fists together in front of the
   // chest; the aim follows after about half a second.
   static int aim_frames = 0;
   aim_frames = aiming ? aim_frames + 1 : 0;
-  if (was_aiming && !aiming) {
-    play({{shot_depth, 2}, {shot_depth, 10}}, "shoot K (pull back)");
-  }
-  was_aiming = aiming;
+
 
   // Poses between two others, joint by joint.
   auto blend = [](const FigurePose& a, const FigurePose& b, float s) {
