@@ -578,7 +578,7 @@ void NuiCamera::SynthesizeFrames() {
   // K: the first version, the left arm pointing at the sensor and the right
   // hand pulling back away from it.
   const FigurePose aim_depth =
-      left(right(rest, {0.30f, 0.34f, -0.22f}, {0.20f, 0.44f, -0.44f}),
+      left(right(rest, {0.22f, 0.36f, -0.20f}, {-0.04f, 0.42f, -0.40f}),
            {0.22f, 0.44f, -0.28f}, {0.20f, 0.45f, -0.56f});
   // L: the wide pull far out to the side (the tracker often calls that hand
   // "inferred" there).
