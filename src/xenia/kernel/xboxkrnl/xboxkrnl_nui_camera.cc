@@ -486,7 +486,7 @@ void NuiCamera::SynthesizeFrames() {
   //   M walk in / leave     V back to the centre    A/D step left/right
   //   W/S closer/farther    right mouse button: right hand follows the mouse
   //   1 draw sword          left mouse button or J: slice (alternating)
-  //   2 draw bow            F hold to aim, K to shoot (L: pull to chest)
+  //   2 draw bow            F hold to aim, K to shoot (L: wide pull)
   //   3 draw throwing stars G throw
   //   Q hold to block (O: wider)  E kick                  R hold for magic mode
   //   T/5/6 thunder push steps        Y lightning storm       Space jump (earthquake)
@@ -578,7 +578,7 @@ void NuiCamera::SynthesizeFrames() {
   // K: the first version, the left arm pointing at the sensor and the right
   // hand pulling back away from it.
   const FigurePose aim_depth =
-      left(right(rest, {0.26f, 0.36f, -0.22f}, {0.06f, 0.42f, -0.50f}),
+      left(right(rest, {0.02f, 0.40f, -0.22f}, {-0.11f, 0.39f, -0.42f}),
            {0.22f, 0.44f, -0.28f}, {0.20f, 0.45f, -0.56f});
   // L: the wide pull far out to the side (the tracker often calls that hand
   // "inferred" there).
@@ -728,10 +728,10 @@ void NuiCamera::SynthesizeFrames() {
   const bool shoot_k = pressed('K');
   const bool shoot_l = pressed('L');
   if (shoot_k && shot_cool == 0) {
-    play({{shot_depth, 3}, {shot_depth, 20}}, "shoot K (wide pull)");
+    play({{shot_chest, 3}, {shot_chest, 20}}, "shoot K (pull to chest)");
     shot_cool = 30;
   } else if (shoot_l && shot_cool == 0) {
-    play({{shot_chest, 4}, {shot_chest, 18}}, "shoot L (pull to chest)");
+    play({{shot_depth, 3}, {shot_depth, 20}}, "shoot L (wide pull)");
     shot_cool = 30;
   }
   const bool aiming = FigureKey('F') && step >= script.size();
