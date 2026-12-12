@@ -587,13 +587,7 @@ void NuiCamera::SynthesizeFrames() {
   // K: the game's second picture. The left arm stays straight and the right
   // fist is pulled back to the chest, in front of the shoulder, elbow bent.
   const FigurePose shot_chest =
-      right(aim_depth, {0.42f, 0.36f, 0.00f}, {0.26f, 0.38f, -0.04f});
-  // P: the Kinect pause gesture: the right arm straight down along the body,
-  // the left arm out to the side and down at about 45 degrees. Hold it until
-  // the circle in the corner fills.
-  const FigurePose pause_pose =
-      right(left(rest, {0.38f, 0.26f, -0.02f}, {0.58f, 0.06f, -0.04f}),
-            {0.23f, 0.18f, -0.02f}, {0.23f, -0.05f, -0.03f});
+      right(aim_depth, {0.46f, 0.36f, -0.06f}, {0.30f, 0.40f, -0.16f});
   // F: as in the game's picture. The left arm is held straight out to the
   // side at chest height; the right fist starts in front of the chest and is
   // pulled across to the right shoulder.
@@ -604,14 +598,7 @@ void NuiCamera::SynthesizeFrames() {
                                      {0.12f, 0.98f, -0.14f});
   // Magic mode: hands together in front of the chest. H holds a variant with
   // the hands a little further apart, which the tracker sees more reliably.
-  // The tracker saw the previous variant clearly (hands together 0.35 m in
-  // front of the shoulders) but the game did not enter magic mode, so R, Z and
-  // X are three different poses to try. R: fists close to the chest.
   const FigurePose magic = both({0.24f, 0.30f, -0.06f}, {0.07f, 0.40f, -0.20f});
-  // Z: forearms folded, elbows near the body, fists almost at the centre.
-  const FigurePose magic_z = both({0.18f, 0.24f, -0.10f}, {0.03f, 0.36f, -0.22f});
-  // X: the older pose, elbows low, fists a little further forward.
-  const FigurePose magic_x = both({0.30f, 0.22f, -0.08f}, {0.07f, 0.36f, -0.30f});
   // The game's push tutorial shows two poses: fists a little apart in front
   // of the chest, then fists at shoulder height, apart.
   const FigurePose spell_a = both({0.30f, 0.30f, -0.16f}, {0.09f, 0.36f, -0.32f});
@@ -728,7 +715,7 @@ void NuiCamera::SynthesizeFrames() {
   const bool shoot_k = pressed('K');
   const bool shoot_l = pressed('L');
   if (shoot_k && shot_cool == 0) {
-    play({{shot_chest, 3}, {shot_chest, 20}}, "shoot K (pull to chest)");
+    play({{shot_chest, 3}, {shot_chest, 26}}, "shoot K (pull to chest)");
     shot_cool = 30;
   } else if (shoot_l && shot_cool == 0) {
     play({{shot_depth, 3}, {shot_depth, 20}}, "shoot L (wide pull)");
@@ -761,7 +748,7 @@ void NuiCamera::SynthesizeFrames() {
   const bool playing = step < script.size();
   const bool holding = aiming || pointing ||
                        (!playing && (FigureKey('Q') || FigureKey('O') ||
-                                     FigureKey('P') || FigureKey('R') || FigureKey('Z') || FigureKey('X') ||
+                                     FigureKey('R') ||
                                      FigureKey('C')));
   if (holding) {
     FigurePose want = rest;
@@ -771,14 +758,8 @@ void NuiCamera::SynthesizeFrames() {
       want = block;
     } else if (FigureKey('O')) {
       want = block_wide;
-    } else if (FigureKey('P')) {
-      want = pause_pose;
     } else if (FigureKey('R')) {
       want = magic;
-    } else if (FigureKey('Z')) {
-      want = magic_z;
-    } else if (FigureKey('X')) {
-      want = magic_x;
     } else if (pointing) {
       // Offsets from the right shoulder; outward is the screen's right.
       const FigurePoint hand{-0.16f + 0.80f * point_u,
