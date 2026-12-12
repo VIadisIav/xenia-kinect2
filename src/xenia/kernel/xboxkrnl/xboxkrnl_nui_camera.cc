@@ -486,7 +486,7 @@ void NuiCamera::SynthesizeFrames() {
   //   M walk in / leave     V back to the centre    A/D step left/right
   //   W/S closer/farther    right mouse button: right hand follows the mouse
   //   1 draw sword          left mouse button or J: slice (alternating)
-  //   2 draw bow            F hold to aim, K to shoot (L: wide pull)
+  //   2 draw bow            F hold to aim, K to shoot (L: pull to chest)
   //   3 draw throwing stars G throw
   //   Q hold to block (O: wider)  E kick                  R hold for magic mode
   //   T/5/6 thunder push steps        Y lightning storm       Space jump (earthquake)
@@ -578,7 +578,7 @@ void NuiCamera::SynthesizeFrames() {
   // K: the first version, the left arm pointing at the sensor and the right
   // hand pulling back away from it.
   const FigurePose aim_depth =
-      left(right(rest, {0.22f, 0.36f, -0.20f}, {-0.04f, 0.42f, -0.40f}),
+      left(right(rest, {0.26f, 0.36f, -0.22f}, {0.06f, 0.42f, -0.50f}),
            {0.22f, 0.44f, -0.28f}, {0.20f, 0.45f, -0.56f});
   // L: the wide pull far out to the side (the tracker often calls that hand
   // "inferred" there).
@@ -588,6 +588,12 @@ void NuiCamera::SynthesizeFrames() {
   // fist is pulled back to the chest, in front of the shoulder, elbow bent.
   const FigurePose shot_chest =
       right(aim_depth, {0.42f, 0.36f, 0.00f}, {0.26f, 0.38f, -0.04f});
+  // P: the Kinect pause gesture: the right arm straight down along the body,
+  // the left arm out to the side and down at about 45 degrees. Hold it until
+  // the circle in the corner fills.
+  const FigurePose pause_pose =
+      right(left(rest, {0.38f, 0.26f, -0.02f}, {0.58f, 0.06f, -0.04f}),
+            {0.23f, 0.18f, -0.02f}, {0.23f, -0.05f, -0.03f});
   // F: as in the game's picture. The left arm is held straight out to the
   // side at chest height; the right fist starts in front of the chest and is
   // pulled across to the right shoulder.
@@ -722,10 +728,10 @@ void NuiCamera::SynthesizeFrames() {
   const bool shoot_k = pressed('K');
   const bool shoot_l = pressed('L');
   if (shoot_k && shot_cool == 0) {
-    play({{shot_chest, 4}, {shot_chest, 14}}, "shoot K (pull to chest)");
+    play({{shot_depth, 3}, {shot_depth, 20}}, "shoot K (wide pull)");
     shot_cool = 30;
   } else if (shoot_l && shot_cool == 0) {
-    play({{shot_depth, 2}, {shot_depth, 12}}, "shoot L (wide pull)");
+    play({{shot_chest, 4}, {shot_chest, 18}}, "shoot L (pull to chest)");
     shot_cool = 30;
   }
   const bool aiming = FigureKey('F') && step >= script.size();
@@ -755,7 +761,7 @@ void NuiCamera::SynthesizeFrames() {
   const bool playing = step < script.size();
   const bool holding = aiming || pointing ||
                        (!playing && (FigureKey('Q') || FigureKey('O') ||
-                                     FigureKey('R') || FigureKey('Z') || FigureKey('X') ||
+                                     FigureKey('P') || FigureKey('R') || FigureKey('Z') || FigureKey('X') ||
                                      FigureKey('C')));
   if (holding) {
     FigurePose want = rest;
@@ -765,6 +771,8 @@ void NuiCamera::SynthesizeFrames() {
       want = block;
     } else if (FigureKey('O')) {
       want = block_wide;
+    } else if (FigureKey('P')) {
+      want = pause_pose;
     } else if (FigureKey('R')) {
       want = magic;
     } else if (FigureKey('Z')) {
