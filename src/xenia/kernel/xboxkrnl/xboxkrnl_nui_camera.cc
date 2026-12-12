@@ -709,7 +709,7 @@ void NuiCamera::SynthesizeFrames() {
     --shot_cool;
   }
   // Two ways to shoot. F then K: hold F to aim, K pulls (waits until F has
-  // been held for 0.5 s so the game sees the aim first). L: one key does the
+  // been held for 0.4 s so the game sees the aim first). L: one key does the
   // whole shot, aim, pull and release.
   static int aim_held = 0;
   static bool pending_k = false;
@@ -725,16 +725,16 @@ void NuiCamera::SynthesizeFrames() {
   const FigurePose shot_mid =
       right(aim_depth, {0.25f, 0.35f, -0.14f}, {0.11f, 0.36f, -0.29f});
   const bool idle = step >= script.size() && shot_cool == 0;
-  if (idle && pending_k && (!f_down || aim_held >= 15)) {
-    play({{shot_mid, 4}, {shot_chest, 4}, {shot_chest, 14}},
+  if (idle && pending_k && (!f_down || aim_held >= 12)) {
+    play({{shot_mid, 3}, {shot_chest, 3}, {shot_chest, 10}},
          "shoot K (pull to chest)");
     pending_k = false;
-    shot_cool = 30;
+    shot_cool = 24;
   } else if (idle && shoot_l) {
-    play({{aim_depth, 10}, {aim_depth, 8}, {shot_mid, 3}, {shot_chest, 3},
-          {shot_chest, 10}},
+    play({{aim_depth, 8}, {aim_depth, 6}, {shot_mid, 2}, {shot_chest, 3},
+          {shot_chest, 8}},
          "shoot L (one key: aim, pull, release)");
-    shot_cool = 36;
+    shot_cool = 28;
   }
   const bool aiming = FigureKey('F') && step >= script.size();
 
