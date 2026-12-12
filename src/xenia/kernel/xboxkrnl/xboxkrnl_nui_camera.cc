@@ -486,7 +486,7 @@ void NuiCamera::SynthesizeFrames() {
   //   M walk in / leave     V back to the centre    A/D step left/right
   //   W/S closer/farther    right mouse button: right hand follows the mouse
   //   1 draw sword          left mouse button or J: slice (alternating)
-  //   2 draw bow            F hold to aim, K to shoot (L: wide pull)
+  //   2 draw bow            F hold to aim, K to shoot; L shoots with one key
   //   3 draw throwing stars G throw
   //   Q hold to block (O: wider)  E kick                  R hold for magic mode
   //   T/5/6 thunder push steps        Y lightning storm       Space jump (earthquake)
@@ -580,11 +580,7 @@ void NuiCamera::SynthesizeFrames() {
   const FigurePose aim_depth =
       left(right(rest, {0.04f, 0.34f, -0.22f}, {-0.08f, 0.32f, -0.42f}),
            {0.22f, 0.44f, -0.28f}, {0.20f, 0.45f, -0.56f});
-  // L: the wide pull far out to the side (the tracker often calls that hand
-  // "inferred" there).
-  const FigurePose shot_depth =
-      right(aim_depth, {0.50f, 0.45f, 0.12f}, {0.14f, 0.48f, 0.10f});
-  // K: the game's second picture. The left arm stays straight and the right
+  // K and L: the game's second picture. The left arm stays straight and the right
   // fist is pulled back to the chest, in front of the shoulder, elbow bent.
   const FigurePose shot_chest =
       right(aim_depth, {0.46f, 0.36f, -0.06f}, {0.30f, 0.40f, -0.16f});
@@ -712,34 +708,33 @@ void NuiCamera::SynthesizeFrames() {
   if (shot_cool > 0) {
     --shot_cool;
   }
-  // The game needs to see the aim for a moment before the pull counts, so a
-  // K pressed right after F waits until F has been held for 0.7 s.
+  // Two ways to shoot. F then K: hold F to aim, K pulls (waits until F has
+  // been held for 0.5 s so the game sees the aim first). L: one key does the
+  // whole shot, aim, pull and release.
   static int aim_held = 0;
-  static int pending_shot = 0;  // 0 none, 1 K, 2 L
+  static bool pending_k = false;
   const bool f_down = FigureKey('F');
   aim_held = f_down ? aim_held + 1 : 0;
   if (!f_down) {
-    pending_shot = 0;
+    pending_k = false;
   }
   if (pressed('K')) {
-    pending_shot = 1;
+    pending_k = true;
   }
-  if (pressed('L')) {
-    pending_shot = 2;
-  }
-  const bool aim_ready = !f_down || aim_held >= 21;
-  if (pending_shot && aim_ready && shot_cool == 0 && step >= script.size()) {
-    if (pending_shot == 1) {
-      // The pull goes through a halfway pose, then is held at the chest.
-      const FigurePose shot_mid =
-          right(aim_depth, {0.25f, 0.35f, -0.14f}, {0.11f, 0.36f, -0.29f});
-      play({{shot_mid, 6}, {shot_chest, 6}, {shot_chest, 22}},
-           "shoot K (pull to chest)");
-    } else {
-      play({{shot_depth, 3}, {shot_depth, 20}}, "shoot L (wide pull)");
-    }
-    pending_shot = 0;
-    shot_cool = 45;
+  const bool shoot_l = pressed('L');
+  const FigurePose shot_mid =
+      right(aim_depth, {0.25f, 0.35f, -0.14f}, {0.11f, 0.36f, -0.29f});
+  const bool idle = step >= script.size() && shot_cool == 0;
+  if (idle && pending_k && (!f_down || aim_held >= 15)) {
+    play({{shot_mid, 4}, {shot_chest, 4}, {shot_chest, 14}},
+         "shoot K (pull to chest)");
+    pending_k = false;
+    shot_cool = 30;
+  } else if (idle && shoot_l) {
+    play({{aim_depth, 10}, {aim_depth, 8}, {shot_mid, 3}, {shot_chest, 3},
+          {shot_chest, 10}},
+         "shoot L (one key: aim, pull, release)");
+    shot_cool = 36;
   }
   const bool aiming = FigureKey('F') && step >= script.size();
 
