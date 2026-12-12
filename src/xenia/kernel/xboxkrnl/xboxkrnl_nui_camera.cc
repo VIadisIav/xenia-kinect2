@@ -712,14 +712,34 @@ void NuiCamera::SynthesizeFrames() {
   if (shot_cool > 0) {
     --shot_cool;
   }
-  const bool shoot_k = pressed('K');
-  const bool shoot_l = pressed('L');
-  if (shoot_k && shot_cool == 0) {
-    play({{shot_chest, 3}, {shot_chest, 26}}, "shoot K (pull to chest)");
-    shot_cool = 30;
-  } else if (shoot_l && shot_cool == 0) {
-    play({{shot_depth, 3}, {shot_depth, 20}}, "shoot L (wide pull)");
-    shot_cool = 30;
+  // The game needs to see the aim for a moment before the pull counts, so a
+  // K pressed right after F waits until F has been held for 0.7 s.
+  static int aim_held = 0;
+  static int pending_shot = 0;  // 0 none, 1 K, 2 L
+  const bool f_down = FigureKey('F');
+  aim_held = f_down ? aim_held + 1 : 0;
+  if (!f_down) {
+    pending_shot = 0;
+  }
+  if (pressed('K')) {
+    pending_shot = 1;
+  }
+  if (pressed('L')) {
+    pending_shot = 2;
+  }
+  const bool aim_ready = !f_down || aim_held >= 21;
+  if (pending_shot && aim_ready && shot_cool == 0 && step >= script.size()) {
+    if (pending_shot == 1) {
+      // The pull goes through a halfway pose, then is held at the chest.
+      const FigurePose shot_mid =
+          right(aim_depth, {0.25f, 0.35f, -0.14f}, {0.11f, 0.36f, -0.29f});
+      play({{shot_mid, 6}, {shot_chest, 6}, {shot_chest, 22}},
+           "shoot K (pull to chest)");
+    } else {
+      play({{shot_depth, 3}, {shot_depth, 20}}, "shoot L (wide pull)");
+    }
+    pending_shot = 0;
+    shot_cool = 45;
   }
   const bool aiming = FigureKey('F') && step >= script.size();
 
