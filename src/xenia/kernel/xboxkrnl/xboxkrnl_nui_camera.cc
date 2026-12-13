@@ -722,7 +722,7 @@ void NuiCamera::SynthesizeFrames() {
     pending_k = true;
   }
   const bool shoot_l = pressed('L');
-  const bool shoot_double = pressed(0xBA);  // the ; key
+  const bool shoot_auto = FigureKey(0xBA);  // the ; key, held
   const FigurePose shot_mid =
       right(aim_depth, {0.25f, 0.35f, -0.14f}, {0.11f, 0.36f, -0.29f});
   const bool idle = step >= script.size() && shot_cool == 0;
@@ -734,13 +734,12 @@ void NuiCamera::SynthesizeFrames() {
     pending_k = false;
     shot_cool = 24;
     aim_held = -24;
-  } else if (idle && shoot_double) {
-    // ; : L twice in one go, so a pull the game misses is caught by the next.
-    play({{aim_depth, 8}, {aim_depth, 6}, {shot_mid, 2}, {shot_chest, 3},
-          {shot_chest, 8}, {aim_depth, 6}, {aim_depth, 6}, {shot_mid, 2},
-          {shot_chest, 3}, {shot_chest, 8}},
-         "shoot ; (double pull)");
-    shot_cool = 56;
+  } else if (idle && shoot_auto) {
+    // ; held: shots follow one another without a pause, a little quicker
+    // than L, for as long as the key stays down.
+    play({{aim_depth, 6}, {aim_depth, 4}, {shot_mid, 2}, {shot_chest, 3},
+          {shot_chest, 6}},
+         "shoot ; (auto)");
   } else if (idle && shoot_l) {
     play({{aim_depth, 8}, {aim_depth, 6}, {shot_mid, 2}, {shot_chest, 3},
           {shot_chest, 8}},
