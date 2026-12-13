@@ -722,14 +722,25 @@ void NuiCamera::SynthesizeFrames() {
     pending_k = true;
   }
   const bool shoot_l = pressed('L');
+  const bool shoot_double = pressed(0xBA);  // the ; key
   const FigurePose shot_mid =
       right(aim_depth, {0.25f, 0.35f, -0.14f}, {0.11f, 0.36f, -0.29f});
   const bool idle = step >= script.size() && shot_cool == 0;
   if (idle && pending_k && (!f_down || aim_held >= 12)) {
-    play({{shot_mid, 3}, {shot_chest, 3}, {shot_chest, 10}},
+    // As in L, every shot is followed by a drop to rest, so the next aim
+    // starts afresh and has to be held again before K counts.
+    play({{shot_mid, 3}, {shot_chest, 3}, {shot_chest, 10}, {rest, 8}},
          "shoot K (pull to chest)");
     pending_k = false;
     shot_cool = 24;
+    aim_held = -24;
+  } else if (idle && shoot_double) {
+    // ; : L twice in one go, so a pull the game misses is caught by the next.
+    play({{aim_depth, 8}, {aim_depth, 6}, {shot_mid, 2}, {shot_chest, 3},
+          {shot_chest, 8}, {aim_depth, 6}, {aim_depth, 6}, {shot_mid, 2},
+          {shot_chest, 3}, {shot_chest, 8}},
+         "shoot ; (double pull)");
+    shot_cool = 56;
   } else if (idle && shoot_l) {
     play({{aim_depth, 8}, {aim_depth, 6}, {shot_mid, 2}, {shot_chest, 3},
           {shot_chest, 8}},
