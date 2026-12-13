@@ -486,9 +486,9 @@ void NuiCamera::SynthesizeFrames() {
   //   M walk in / leave     V back to the centre    A/D step left/right
   //   W/S closer/farther    right mouse button: right hand follows the mouse
   //   1 draw sword          left mouse button or J: slice (alternating)
-  //   2 draw bow            F hold to aim, K to shoot; L shoots with one key
+  //   2 draw bow            F one shot, K held: continuous shooting
   //   3 draw throwing stars G throw
-  //   Q hold to block (O: wider)  E kick                  R hold for magic mode
+  //   Q hold to block  E kick                  R hold for magic mode
   //   T/5/6 thunder push steps        Y lightning storm       Space jump (earthquake)
   //   C crouch              N/B/U/I left hand swipes
   static bool inside = false;
@@ -589,7 +589,6 @@ void NuiCamera::SynthesizeFrames() {
   // pulled across to the right shoulder.
   // Block: hands together above the head, a little in front of it so they
   // do not merge with it. O holds a wider variant.
-  const FigurePose block = both({0.30f, 0.80f, -0.06f}, {0.07f, 0.94f, -0.12f});
   const FigurePose block_wide = both({0.34f, 0.84f, -0.08f},
                                      {0.12f, 0.98f, -0.14f});
   // Magic mode: hands together in front of the chest. H holds a variant with
@@ -701,52 +700,29 @@ void NuiCamera::SynthesizeFrames() {
   }
   if (pressed('Y')) play({{sky, 10}, {sky, 15}, {strike, 8}, {strike, 8}}, "lightning Y");
   if (pressed(0x20)) play({{dip, 6}, {air, 5}, {air, 4}, {dip, 5}}, "jump");
-  // F aims and shoots like the game's picture; K is the depth variant.
-  // F holds the aim, K shoots.
-  // One shot per press: a held or flickering K must not restart the pull.
+  // Bow: F = one shot per press (aim, pull, release); K held = shots one
+  // after another without a pause. A key held down never restarts a shot
+  // that is still playing.
   static int shot_cool = 0;
   if (shot_cool > 0) {
     --shot_cool;
   }
-  // Two ways to shoot. F then K: hold F to aim, K pulls (waits until F has
-  // been held for 0.4 s so the game sees the aim first). L: one key does the
-  // whole shot, aim, pull and release.
-  static int aim_held = 0;
-  static bool pending_k = false;
-  const bool f_down = FigureKey('F');
-  aim_held = f_down ? aim_held + 1 : 0;
-  if (!f_down) {
-    pending_k = false;
-  }
-  if (pressed('K')) {
-    pending_k = true;
-  }
-  const bool shoot_l = pressed('L');
-  const bool shoot_auto = FigureKey(0xBA);  // the ; key, held
+  const bool shoot_one = pressed('F');
+  const bool shoot_auto = FigureKey('K');
   const FigurePose shot_mid =
       right(aim_depth, {0.25f, 0.35f, -0.14f}, {0.11f, 0.36f, -0.29f});
   const bool idle = step >= script.size() && shot_cool == 0;
-  if (idle && pending_k && (!f_down || aim_held >= 12)) {
-    // As in L, every shot is followed by a drop to rest, so the next aim
-    // starts afresh and has to be held again before K counts.
-    play({{shot_mid, 3}, {shot_chest, 3}, {shot_chest, 10}, {rest, 8}},
-         "shoot K (pull to chest)");
-    pending_k = false;
-    shot_cool = 24;
-    aim_held = -24;
-  } else if (idle && shoot_auto) {
-    // ; held: shots follow one another without a pause, a little quicker
-    // than L, for as long as the key stays down.
+  if (idle && shoot_auto) {
     play({{aim_depth, 6}, {aim_depth, 4}, {shot_mid, 2}, {shot_chest, 3},
           {shot_chest, 6}},
-         "shoot ; (auto)");
-  } else if (idle && shoot_l) {
+         "shoot K (auto)");
+  } else if (idle && shoot_one) {
     play({{aim_depth, 8}, {aim_depth, 6}, {shot_mid, 2}, {shot_chest, 3},
           {shot_chest, 8}},
-         "shoot L (one key: aim, pull, release)");
+         "shoot F (one key: aim, pull, release)");
     shot_cool = 28;
   }
-  const bool aiming = FigureKey('F') && step >= script.size();
+
 
 
   // Poses between two others, joint by joint.
@@ -771,17 +747,13 @@ void NuiCamera::SynthesizeFrames() {
   // A gesture that is playing wins over Q, R and C held down, so T, Y and the
   // others work from magic mode or a block.
   const bool playing = step < script.size();
-  const bool holding = aiming || pointing ||
-                       (!playing && (FigureKey('Q') || FigureKey('O') ||
+  const bool holding = pointing ||
+                       (!playing && (FigureKey('Q') ||
                                      FigureKey('R') ||
                                      FigureKey('C')));
   if (holding) {
     FigurePose want = rest;
-    if (aiming) {
-      want = aim_depth;
-    } else if (FigureKey('Q')) {
-      want = block;
-    } else if (FigureKey('O')) {
+    if (FigureKey('Q')) {
       want = block_wide;
     } else if (FigureKey('R')) {
       want = magic;
@@ -796,7 +768,7 @@ void NuiCamera::SynthesizeFrames() {
     if (FigureKey('C')) {
       want.crouch = 1.0f;
     }
-    now = blend(now, want, aiming ? 0.65f : 0.3f);
+    now = blend(now, want, 0.3f);
     script.clear();
   } else if (step < script.size()) {
     ++frame;
